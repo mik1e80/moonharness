@@ -38,7 +38,7 @@ fn with_service(
 async fn verify_cases() -> Unit {
   let program = @env.args()
     .get(1)
-    .unwrap_or("_build/native/debug/build/examples/fixture/fixture")
+    .unwrap_or("_build/native/debug/build/examples/fixture/fixture.exe")
   let config = @harness.parse_config(
     @fs.read_file("examples/multi-service/config.json").text(),
   )
@@ -47,7 +47,7 @@ async fn verify_cases() -> Unit {
     services: config.services.map(fn(service) { { ..service, program, } }),
   }
   let (success, path) = @runtime.run(config, [program, "smoke"])
-  assert_true(success.success)
+  guard success.success else { fail(success.to_json().stringify()) }
   assert_eq(success.scenario_exit_code, Some(0))
   assert_reaped(success)
   let raw = @fs.read_file(path).text()

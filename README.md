@@ -11,11 +11,11 @@ moon update
 moon build --target native cmd/moonharness examples/fixture
 moon run --target native cmd/moonharness -- validate --config examples/multi-service/config.json
 moon run --target native cmd/moonharness -- plan --config examples/multi-service/config.json
-moon run --target native cmd/moonharness -- run --config examples/multi-service/config.json -- _build/native/debug/build/examples/fixture/fixture smoke
+moon run --target native cmd/moonharness -- run --config examples/multi-service/config.json -- _build/native/debug/build/examples/fixture/fixture.exe smoke
 moon run --target native cmd/moonharness -- report --latest
 ```
 
-Windows 上，直接运行已构建的二进制时可加 `.exe`。示例启动 Auth、Storage 和 API 三个进程。Auth 和 Storage 可同时启动，API 等待两者就绪。Smoke 进程请求 API 的 `/summary` 并验证它确实组合了两个上游响应。启动计划是 `[["auth","storage"],["api"]]`，服务回收顺序是 API、Storage、Auth。
+MoonBit Native 构建产物使用 `.exe` 后缀，包括 Linux。示例启动 Auth、Storage 和 API 三个进程。Auth 和 Storage 可同时启动，API 等待两者就绪。Smoke 进程请求 API 的 `/summary` 并验证它确实组合了两个上游响应。启动计划是 `[["auth","storage"],["api"]]`，服务回收顺序是 API、Storage、Auth。
 
 运行后，CLI 打印报告路径。`.moonharness/<run-id>/` 包含 JSON 报告和每个进程的两路日志。退出状态为 0 表示成功，1 表示会话失败，2 表示调用、输入或报告写入错误。省略外部命令会在服务全部就绪之后立即结束会话。
 

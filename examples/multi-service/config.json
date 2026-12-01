@@ -6,7 +6,7 @@
   "services": [
     {
       "name": "auth",
-      "program": "_build/native/debug/build/examples/fixture/fixture",
+      "program": "_build/native/debug/build/examples/fixture/fixture.exe",
       "args": [
         "auth",
         "18081"
@@ -18,7 +18,7 @@
     },
     {
       "name": "storage",
-      "program": "_build/native/debug/build/examples/fixture/fixture",
+      "program": "_build/native/debug/build/examples/fixture/fixture.exe",
       "args": [
         "storage",
         "18082"
@@ -31,7 +31,7 @@
     },
     {
       "name": "api",
-      "program": "_build/native/debug/build/examples/fixture/fixture",
+      "program": "_build/native/debug/build/examples/fixture/fixture.exe",
       "args": [
         "api",
         "18080"
