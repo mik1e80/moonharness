@@ -1,0 +1,21 @@
+# 关键验证
+
+从仓库根目录执行以下命令：
+
+```sh
+moon check --target native --deny-warn
+moon fmt --check
+moon test --target wasm-gc --package mik1e80/moonharness --file graph_test.mbt
+moon build --target native cmd/moonharness examples/fixture
+moon run --target native tests/e2e
+```
+
+| 必要路径 | 验证 |
+| --- | --- |
+| 配置与图 | 严格字段、层级、逆序回收、环路径和传递影响 |
+| 成功会话 | 双依赖就绪门控、HTTP 业务结果、报告、逆拓扑退出 |
+| 启动失败 | auth 根因明确、API blocked、已启动服务退出 |
+| 就绪超时 | 记录 storage/readiness，已启动服务退出 |
+| 运行中崩溃 | 场景被回收，记录 storage 非零退出 |
+
+Windows Native 已完成这组本地验证。GitHub Actions 在 Linux 运行同一组关键验证并归档 JSON 报告。当前验证范围未包含压力循环、异常断电和通用后代进程回收。
