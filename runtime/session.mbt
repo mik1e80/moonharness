@@ -3,6 +3,7 @@ priv struct Session {
   graph : @harness.Graph
   config : @harness.Config
   directory : String
+  fixture_directory : String
   events : Array[Event]
   children : Array[Child?]
   resources : Array[() -> Unit]
@@ -88,6 +89,7 @@ async fn Session::startup(
             )
           },
           self.resources,
+          self.fixture_directory,
         )
       }) catch {
         error =>
@@ -139,6 +141,7 @@ async fn Session::execute(
       self.config.limits.shutdown_grace_ms,
       child => self.scenario = Some(child),
       self.resources,
+      self.fixture_directory,
     )
     for ;; {
       if self.crashed("scenario") is Some(failure) {
@@ -291,10 +294,13 @@ pub async fn run(
   }
   let directory = "\{@fs.realpath(output_root)}/\{run_id}"
   @fs.mkdir(directory, permission=0o700)
+  let fixture_directory = directory + "/fixture"
+  @fs.mkdir(fixture_directory, permission=0o700)
   let session : Session = {
     graph,
     config,
     directory,
+    fixture_directory,
     events: [],
     children: Array::make(count, None),
     resources: [],
@@ -324,6 +330,22 @@ pub async fn run(
   })
   if completed is None && failure is None {
     failure = Some(session_failure("cancelled", "session interrupted"))
+  }
+  let cleaned = @async.protect_from_cancel(async fn() {
+    @fs.rmdir(fixture_directory, recursive=true)
+    true
+  }) catch {
+    error => {
+      record(session.events, "fixture_cleanup_failed", detail="\{error}")
+      false
+    }
+  }
+  if cleaned {
+    record(session.events, "fixture_removed")
+  } else if failure is None {
+    failure = Some(
+      session_failure("cleanup", "fixture directory could not be removed"),
+    )
   }
   record(session.events, "session_finished")
   let report : RunReport = {

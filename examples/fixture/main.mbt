@@ -53,6 +53,13 @@ async fn main {
       println(actual)
     }
     ["echo", value] => println(value)
+    ["write-fixture", value] => {
+      guard @env.get_env_var("MOONHARNESS_FIXTURE_DIR") is Some(directory) else {
+        fail("missing fixture directory")
+      }
+      @fs.write_file(directory + "/input.txt", value)
+      println(value)
+    }
     ["fail"] => fail("intentional fixture failure")
     ["idle"] => @async.sleep(30000)
     ["crash", port] =>

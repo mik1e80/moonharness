@@ -38,7 +38,11 @@ async fn verify_run(root : String, round : Int32, check_proc : Bool) -> Unit {
     services: config.services.map(fn(service) { { ..service, program, } }),
   }
   let literal = "argument with spaces, * and ; kept verbatim"
-  let command = if round == 0 { [program, "echo", literal] } else { [] }
+  let command = if round == 0 {
+    [program, "write-fixture", literal]
+  } else {
+    []
+  }
   let (report, path) = @runtime.run(
     config,
     command,
@@ -68,6 +72,8 @@ async fn verify_run(root : String, round : Int32, check_proc : Bool) -> Unit {
     } else {
     fail("round \{round}: invalid service summary \{summary.stringify()}")
   }
+  let scratch = Some(@fs.kind(directory + "/fixture")) catch { _ => None }
+  assert_eq(scratch, None)
   if check_proc {
     let live = Some(@fs.kind("/proc/\{pid.to_int()}")) catch { _ => None }
     assert_eq(live, None)

@@ -34,6 +34,7 @@ async fn start_child(
   grace : Int32,
   register : (Child) -> Unit,
   resources : Array[() -> Unit],
+  fixture_directory : String,
 ) -> Child {
   let (stdout, stdout_target) = @process.read_from_process()
   resources.push(() => stdout.close())
@@ -66,6 +67,7 @@ async fn start_child(
       program,
       args,
       cwd?=working,
+      extra_env=Map([("MOONHARNESS_FIXTURE_DIR", fixture_directory)]),
       stdout=stdout_target,
       stderr=stderr_target,
       cancel_handler=@process.graceful_cancel(timeout=grace),
