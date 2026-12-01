@@ -2,7 +2,9 @@ import {
   "mik1e80/moonharness" @harness,
   "moonbitlang/async",
   "moonbitlang/async/fs",
+  "moonbitlang/async/http",
   "moonbitlang/async/process",
+  "moonbitlang/async/socket",
   "moonbitlang/core/env",
 }
 
