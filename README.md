@@ -28,4 +28,4 @@ MoonBit Native 构建产物使用 `.exe` 后缀，包括 Linux。示例启动 Au
 - [关键测试与平台验证](docs/TEST_PLAN.md)
 - [项目申报说明](docs/PROPOSAL.md)
 
-仅运行受信任的本地配置和程序。参见 [安全说明](SECURITY.md)。
+Linux 需要 PATH 中的 util-linux setsid。超时、服务崩溃或收到中断时，运行器回收服务和场景进程组内的后代。仅运行受信任的本地配置和程序。参见 [安全说明](SECURITY.md)。

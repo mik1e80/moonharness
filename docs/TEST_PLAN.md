@@ -18,4 +18,13 @@ moon run --target native tests/e2e
 | 就绪超时 | 记录 storage/readiness，已启动服务退出 |
 | 运行中崩溃 | 场景被回收，记录 storage 非零退出 |
 
-Windows Native 已完成这组本地验证。GitHub Actions 在 Linux 运行同一组关键验证并归档 JSON 报告。当前验证范围未包含压力循环、异常断电和通用后代进程回收。
+Windows Native 已完成这组本地验证。GitHub Actions 在 Linux 运行同一组关键验证并归档 JSON 报告。当前验证范围未包含压力循环、异常断电和由程序主动脱离进程组的情况。
+
+Linux 进程组专项验证：
+
+```sh
+moon build --target native cmd/moonharness
+moon run --target native tests/process_group
+```
+
+专项测试创建两层后代，并在就绪超时、场景超时、组长崩溃、SIGINT 和 SIGTERM 后检查后代 PID 从 /proc 消失，同时验证退出状态与报告。
