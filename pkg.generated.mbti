@@ -49,8 +49,8 @@ pub(all) enum Probe {
 
 pub struct Schedule {
   graph : Graph
-  states : Array[Int32]
   max_parallel : Int32
+  // private fields
 }
 pub fn Schedule::complete(Self) -> Bool
 pub fn Schedule::dispatch(Self) -> Array[Int32]
