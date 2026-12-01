@@ -67,7 +67,10 @@ async fn verify_cases() -> Unit {
   )
   println("PASS successful DAG, HTTP scenario and reverse shutdown")
 
-  let (early, _) = @runtime.run(with_service(config, "auth", ["fail"]), [])
+  let (early, early_path) = @runtime.run(
+    with_service(config, "auth", ["fail"]),
+    [],
+  )
   guard !early.success && early.failure is Some(cause) else {
     fail("expected startup failure")
   }
@@ -81,6 +84,26 @@ async fn verify_cases() -> Unit {
     }),
   )
   assert_reaped(early)
+  let root = early_path[:early_path.length() - "/report.json".length()].to_owned()
+  let snapshot = @json.parse(@fs.read_file(root + "/services.json").text())
+  guard snapshot
+    is {
+      "services": Array(
+        [
+          {
+            "name": "auth",
+            "status": "failed",
+            "failure": { "service": "auth", .. },
+            ..
+          },
+          { "name": "storage", .. },
+          { "name": "api", "status": "blocked", .. },
+        ]
+      ),
+      ..
+    } else {
+    fail(snapshot.stringify())
+  }
   println("PASS early dependency crash blocks API")
 
   let timeout = with_service(

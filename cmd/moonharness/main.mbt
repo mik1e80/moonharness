@@ -18,12 +18,16 @@ async fn read_config(path : String) -> @harness.Config {
   guard size <= 1_048_576L else { fail("configuration exceeds 1 MiB") }
   let contents = input.read_exactly_at(size.to_int(), position=0L)
   let config = @harness.parse_config(@utf8.decode(contents))
-  for service in config.services {
+  for index, service in config.services {
     if service.cwd is Some(path) {
-      let resolved = @fs.realpath(path)
-      guard @fs.kind(resolved) is Directory else {
-        fail("working directory for \{service.name} is not a directory")
+      let location = "$.services[\{index}].cwd"
+      let resolved = @fs.realpath(path) catch {
+        error => fail("\{location}: \{error}")
       }
+      let kind = @fs.kind(resolved) catch {
+        error => fail("\{location}: \{error}")
+      }
+      guard kind is Directory else { fail("\{location}: expected a directory") }
     }
   }
   config

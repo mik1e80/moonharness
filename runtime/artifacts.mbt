@@ -53,7 +53,12 @@ async fn Session::service_snapshot(self : Session, report : RunReport) -> Json {
     if report.failure is Some(cause) && cause.service == Some(service.name) {
       fields["failure"] = Json(cause)
       if status != "cleanup_failed" {
-        status = "failed"
+        status = if cause.phase == "readiness" ||
+          cause.message == "startup deadline exceeded" {
+          "timed_out"
+        } else {
+          "failed"
+        }
       }
     }
     if self.children[index] is Some(child) {
