@@ -5,6 +5,7 @@ priv struct Session {
   directory : String
   events : Array[Event]
   children : Array[Child?]
+  resources : Array[() -> Unit]
   probes : Array[@async.Task[Bool]?]
   mut scenario : Child?
   mut scenario_exit : Int32?
@@ -86,6 +87,7 @@ async fn Session::startup(
               detail=child.process.pid.to_string(),
             )
           },
+          self.resources,
         )
       }) catch {
         error =>
@@ -136,6 +138,7 @@ async fn Session::execute(
       self.directory + "/scenario",
       self.config.limits.shutdown_grace_ms,
       child => self.scenario = Some(child),
+      self.resources,
     )
     for ;; {
       if self.crashed("scenario") is Some(failure) {
@@ -291,10 +294,16 @@ pub async fn run(
     directory,
     events: [],
     children: Array::make(count, None),
+    resources: [],
     probes: Array::make(count, None),
     scenario: None,
     scenario_exit: None,
   }
+  // Close captured handles after every child task has finished. In particular,
+  // registering a handle must be safe even while the group is being cancelled.
+  defer (for close in session.resources.rev() {
+    close()
+  })
   let mut failure : Failure? = None
   record(session.events, "session_started")
   let completed = @async.handle_cancellation(() => {

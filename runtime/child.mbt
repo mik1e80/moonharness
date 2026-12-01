@@ -33,12 +33,13 @@ async fn start_child(
   prefix : String,
   grace : Int32,
   register : (Child) -> Unit,
+  resources : Array[() -> Unit],
 ) -> Child {
   let (stdout, stdout_target) = @process.read_from_process()
-  group.add_defer(() => stdout.close())
+  resources.push(() => stdout.close())
   defer stdout_target.close()
   let (stderr, stderr_target) = @process.read_from_process()
-  group.add_defer(() => stderr.close())
+  resources.push(() => stderr.close())
   defer stderr_target.close()
   let output = @fs.open(
     prefix + ".stdout.log",
@@ -46,14 +47,14 @@ async fn start_child(
     create_mode=CreateNew,
     permission=0o600,
   )
-  group.add_defer(() => output.close())
+  resources.push(() => output.close())
   let errors = @fs.open(
     prefix + ".stderr.log",
     mode=WriteOnly,
     create_mode=CreateNew,
     permission=0o600,
   )
-  group.add_defer(() => errors.close())
+  resources.push(() => errors.close())
   let working = match cwd {
     None => None
     Some(path) => Some(@fs.realpath(path)[:])
