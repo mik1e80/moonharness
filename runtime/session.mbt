@@ -332,6 +332,9 @@ pub async fn run(
     failure = Some(session_failure("cancelled", "session interrupted"))
   }
   let cleaned = @async.protect_from_cancel(async fn() {
+    guard @fs.kind(fixture_directory, follow_symlink=false) is Directory else {
+      fail("refusing to traverse a replaced fixture directory")
+    }
     @fs.rmdir(fixture_directory, recursive=true)
     true
   }) catch {
