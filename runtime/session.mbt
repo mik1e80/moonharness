@@ -331,16 +331,6 @@ pub async fn run(
     events: session.events,
     scenario_exit_code: session.scenario_exit,
   }
-  let report_path = directory + "/report.json"
-  let temporary = directory + "/report.tmp"
-  @async.protect_from_cancel(async fn() {
-    @fs.write_file(
-      temporary,
-      report.to_json().stringify(),
-      create_mode=CreateNew,
-      permission=0o600,
-    )
-    @fs.rename(temporary, report_path)
-  })
+  let report_path = @async.protect_from_cancel(() => session.publish(report))
   (report, report_path)
 }
