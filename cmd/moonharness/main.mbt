@@ -6,6 +6,9 @@ const Usage = "Usage: moonharness validate|plan --config FILE\n       moonharnes
 
 ///|
 async fn read_config(path : String) -> @harness.Config {
+  guard @fs.kind(path) is Regular else {
+    fail("configuration must be a regular local file")
+  }
   let input = @fs.open(path, mode=ReadOnly)
   defer input.close()
   guard input.kind() is Regular else {
@@ -30,7 +33,12 @@ async fn read_config(path : String) -> @harness.Config {
 async fn latest_report() -> String {
   let entries = @fs.readdir(".moonharness", sort=true)
   for name in entries.rev() {
-    let path = ".moonharness/\{name}/report.json"
+    let directory = ".moonharness/\{name}"
+    let kind = Some(@fs.kind(directory, follow_symlink=false)) catch {
+      _ => None
+    }
+    guard kind is Some(Directory) else { continue }
+    let path = directory + "/report.json"
     if (Some(@fs.kind(path, follow_symlink=false)) catch { _ => None })
       is Some(Regular) {
       return path

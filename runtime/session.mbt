@@ -286,6 +286,9 @@ pub async fn run(
       guard existing is Some(Directory) else { raise error }
     }
   }
+  guard @fs.kind(output_root, follow_symlink=false) is Directory else {
+    fail("run output root must be a directory")
+  }
   let directory = "\{@fs.realpath(output_root)}/\{run_id}"
   @fs.mkdir(directory, permission=0o700)
   let session : Session = {
