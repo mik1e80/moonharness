@@ -32,6 +32,7 @@ async fn start_child(
   cwd : String?,
   prefix : String,
   grace : Int32,
+  register : (Child) -> Unit,
 ) -> Child {
   let (stdout, stdout_target) = @process.read_from_process()
   group.add_defer(() => stdout.close())
@@ -57,35 +58,39 @@ async fn start_child(
     None => None
     Some(path) => Some(@fs.realpath(path)[:])
   }
-  let process = @process.spawn(
-    group,
-    program,
-    args,
-    cwd?=working,
-    stdout=stdout_target,
-    stderr=stderr_target,
-    cancel_handler=@process.graceful_cancel(timeout=grace),
-    no_wait=true,
-  )
-  let drains = [
-    group.spawn(
-      async fn() { capture(stdout, output) },
+  let (program, args) = launch_command(program, args)
+  @async.protect_from_cancel(async fn() {
+    let process = @process.spawn(
+      group,
+      program,
+      args,
+      cwd?=working,
+      stdout=stdout_target,
+      stderr=stderr_target,
+      cancel_handler=@process.graceful_cancel(timeout=grace),
       no_wait=true,
-      allow_failure=true,
-    ),
-    group.spawn(
-      async fn() { capture(stderr, errors) },
-      no_wait=true,
-      allow_failure=true,
-    ),
-  ]
-  { process, drains, }
+    )
+    let drains = [
+      group.spawn(
+        async fn() { capture(stdout, output) },
+        no_wait=true,
+        allow_failure=true,
+      ),
+      group.spawn(
+        async fn() { capture(stderr, errors) },
+        no_wait=true,
+        allow_failure=true,
+      ),
+    ]
+    let child = { process, drains, }
+    register(child)
+    child
+  })
 }
 
 ///|
 async fn Child::stop(self : Child, grace : Int32) -> Int32? {
-  self.process.cancel()
-  @async.with_timeout_opt(grace + 2000, () => self.process.wait())
+  stop_process(self.process, grace)
 }
 
 ///|

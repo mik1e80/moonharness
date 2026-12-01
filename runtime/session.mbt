@@ -77,6 +77,15 @@ async fn Session::startup(
           service.cwd,
           prefix,
           self.config.limits.shutdown_grace_ms,
+          child => {
+            self.children[i] = Some(child)
+            record(
+              self.events,
+              "service_started",
+              service=service.name,
+              detail=child.process.pid.to_string(),
+            )
+          },
         )
       }) catch {
         error =>
@@ -84,7 +93,7 @@ async fn Session::startup(
             service_failure(self.graph, service.name, "spawn", "\{error}"),
           )
       }
-      guard child is Some(child) else {
+      guard child is Some(_) else {
         return Some(
           service_failure(
             self.graph,
@@ -94,13 +103,7 @@ async fn Session::startup(
           ),
         )
       }
-      self.children[i] = Some(child)
-      record(
-        self.events,
-        "service_started",
-        service=service.name,
-        detail=child.process.pid.to_string(),
-      )
+
       self.probes[i] = Some(
         group.spawn(() => wait_ready(service.ready), no_wait=true),
       )
@@ -132,8 +135,8 @@ async fn Session::execute(
       None,
       self.directory + "/scenario",
       self.config.limits.shutdown_grace_ms,
+      child => self.scenario = Some(child),
     )
-    self.scenario = Some(scenario)
     for ;; {
       if self.crashed("scenario") is Some(failure) {
         break Some(failure)
@@ -288,17 +291,22 @@ pub async fn run(
   }
   let mut failure : Failure? = None
   record(session.events, "session_started")
-  @async.with_task_group(async fn(group) {
-    let result = @async.handle_cancellation(() => {
-      session.execute(group, command)
-    }) catch {
-      error => Some(Some(session_failure("runtime", "\{error}")))
-    }
-    let cause = result.unwrap_or(
-      Some(session_failure("cancelled", "session interrupted")),
-    )
-    failure = @async.protect_from_cancel(() => session.cleanup(cause))
+  let completed = @async.handle_cancellation(() => {
+    @async.with_task_group(async fn(group) {
+      let result = @async.handle_cancellation(() => {
+        session.execute(group, command)
+      }) catch {
+        error => Some(Some(session_failure("runtime", "\{error}")))
+      }
+      let cause = result.unwrap_or(
+        Some(session_failure("cancelled", "session interrupted")),
+      )
+      failure = @async.protect_from_cancel(() => session.cleanup(cause))
+    })
   })
+  if completed is None && failure is None {
+    failure = Some(session_failure("cancelled", "session interrupted"))
+  }
   record(session.events, "session_finished")
   let report : RunReport = {
     version: 1,
@@ -310,12 +318,14 @@ pub async fn run(
   }
   let report_path = directory + "/report.json"
   let temporary = directory + "/report.tmp"
-  @fs.write_file(
-    temporary,
-    report.to_json().stringify(),
-    create_mode=CreateNew,
-    permission=0o600,
-  )
-  @fs.rename(temporary, report_path)
+  @async.protect_from_cancel(async fn() {
+    @fs.write_file(
+      temporary,
+      report.to_json().stringify(),
+      create_mode=CreateNew,
+      permission=0o600,
+    )
+    @fs.rename(temporary, report_path)
+  })
   (report, report_path)
 }

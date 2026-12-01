@@ -9,3 +9,7 @@ import {
 }
 
 supported_targets = "native"
+
+options(
+  "native-stub": [ "process_group.c" ],
+)
