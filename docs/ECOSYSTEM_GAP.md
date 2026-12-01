@@ -10,4 +10,4 @@
 
 MoonHarness 的增量是把服务依赖边、就绪门控、传递影响和逆向回收组织成一套可复用的 MoonBit 运行模型。示例相同的 API 节点既受两个上游门控，也会在 auth 崩溃时出现在报告的 affected 中。图可独立用于代码内的校验和规划。
 
-这份比较以公开文档、依赖接口和仓库可运行示例为依据。pkspec 的完整源码与版本覆盖仍待进一步核对，其能力可能随版本演进。项目未复制参考项目源码。
+源码核对基于 pkspec 的公开提交 f902797。其 [background.mbt](https://github.com/mizchi/pkspec/blob/f90279705565c0fb85edf044c8b0c14095cbc988/src/executor/background.mbt#L161) 按声明逐个启动背景进程并等待就绪，通过 portEnv 注入端口，失败时记录背景进程原因。其 [hooks.mbt](https://github.com/mizchi/pkspec/blob/f90279705565c0fb85edf044c8b0c14095cbc988/src/executor/hooks.mbt#L22) 负责作用域钩子、环境合并及输出捕获。在所核对的背景进程路径中，未发现服务级依赖 DAG 或传递下游诊断。该版本采用 MIT 许可证，项目未复制其源码。

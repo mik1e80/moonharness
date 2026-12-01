@@ -7,6 +7,7 @@ MoonHarness 是用 MoonBit 编写的多进程集成测试编排引擎。配置�
 安装 [MoonBit 工具链](https://www.moonbitlang.com/download/) 和 Native C 编译环境后，在仓库根目录执行。示例会占用本机 TCP 端口 18080–18082。
 
 ```sh
+moon update
 moon build --target native cmd/moonharness examples/fixture
 moon run --target native cmd/moonharness -- validate --config examples/multi-service/config.json
 moon run --target native cmd/moonharness -- plan --config examples/multi-service/config.json
