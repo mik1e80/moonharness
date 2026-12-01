@@ -1,6 +1,7 @@
 # MoonHarness 项目申报说明
 
-**项目方向**　MoonBit 原生多进程集成测试编排。  
+**项目方向**　MoonBit 原生多进程集成测试编排。
+
 **开源仓库**　[github.com/mik1e80/moonharness](https://github.com/mik1e80/moonharness) · Apache-2.0
 
 ## 问题与价值
@@ -18,3 +19,4 @@ MoonBit 核心实现稳定分层的依赖 DAG、环路径诊断、有界就绪�
 ## 边界与后续
 
 首版面向受信任的本地程序和直接子进程。后续工作包括完善进程树回收、动态端口和跨平台回归，再评估发布到 Mooncakes。
+
