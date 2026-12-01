@@ -8,4 +8,4 @@ Use the tagged commit as the source of truth when publishing. The verification w
 4. Use CHANGELOG.md for release notes. Include the Linux setsid prerequisite and the process-group boundary.
 5. Publish from an account authorized for the mik1e80 namespace. Record the GitHub release URL and Mooncakes package URL once those services confirm publication.
 
-The repository records release preparation and validation; the release and package registry have independent publication state.
+Successful main-branch CI packages the optimized Linux executable and the Mooncakes source archive in the moonharness-linux-x86_64-candidate artifact. GitHub Release and Mooncakes each have a separate publication step.
