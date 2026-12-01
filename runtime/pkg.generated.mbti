@@ -1,0 +1,13 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "mik1e80/moonharness/runtime"
+
+// Values
+
+// Errors
+
+// Types and methods
+type Child
+
+// Type aliases
+
+// Traits

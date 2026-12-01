@@ -1,0 +1,9 @@
+import {
+  "mik1e80/moonharness" @harness,
+  "moonbitlang/async",
+  "moonbitlang/async/fs",
+  "moonbitlang/async/process",
+  "moonbitlang/core/env",
+}
+
+supported_targets = "native"
