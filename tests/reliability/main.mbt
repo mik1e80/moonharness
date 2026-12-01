@@ -54,23 +54,19 @@ async fn verify_run(root : String, round : Int32, check_proc : Bool) -> Unit {
   }
   let directory = path[:path.length() - "/report.json".length()].to_owned()
   let summary = @json.parse(@fs.read_file(directory + "/services.json").text())
-  guard summary
+  guard summary is { "services": Array(services), .. } && services is [entry] else {
+    fail("round \{round}: invalid service list")
+  }
+  guard entry
     is {
-      "services": Array(
-        [
-          {
-            "name": "fixture",
-            "status": "stopped",
-            "pid": Number(pid, ..),
-            "stdout_log": "service-fixture.stdout.log",
-            "stderr_log": "service-fixture.stderr.log",
-            ..
-          },
-        ]
-      ),
+      "name": "fixture",
+      "status": "stopped",
+      "pid": Number(pid, ..),
+      "stdout_log": "service-fixture.stdout.log",
+      "stderr_log": "service-fixture.stderr.log",
       ..
     } else {
-    fail("round \{round}: invalid service summary \{summary.stringify()}")
+    fail("round \{round}: invalid service summary \{entry.stringify()}")
   }
   let scratch = Some(@fs.kind(directory + "/fixture")) catch { _ => None }
   assert_eq(scratch, None)

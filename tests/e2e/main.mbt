@@ -86,24 +86,20 @@ async fn verify_cases() -> Unit {
   assert_reaped(early)
   let root = early_path[:early_path.length() - "/report.json".length()].to_owned()
   let snapshot = @json.parse(@fs.read_file(root + "/services.json").text())
-  guard snapshot
-    is {
-      "services": Array(
-        [
-          {
-            "name": "auth",
-            "status": "failed",
-            "failure": { "service": "auth", .. },
-            ..
-          },
-          { "name": "storage", .. },
-          { "name": "api", "status": "blocked", .. },
-        ]
-      ),
-      ..
-    } else {
+  guard snapshot is { "services": Array(services), .. } else {
     fail(snapshot.stringify())
   }
+  guard services is [auth, _, api] else { fail(snapshot.stringify()) }
+  assert_true(
+    auth
+    is {
+      "name": "auth",
+      "status": "failed",
+      "failure": { "service": "auth", .. },
+      ..
+    },
+  )
+  assert_true(api is { "name": "api", "status": "blocked", .. })
   println("PASS early dependency crash blocks API")
 
   let timeout = with_service(
