@@ -6,4 +6,5 @@
 - Bounded startup, TCP and HTTP probes, failure propagation, and reverse teardown.
 - Native CLI, capped logs and JSON reports.
 - Linux group teardown for service and scenario descendants, including timeout, crash and interruption.
-- Three-service fixture, four lifecycle checks, Linux CI and submission documentation.
+- Per-run fixture data directory, JSONL events and service snapshots.
+- Three-service example, targeted I/O fault cases and 100-round lifecycle verification.

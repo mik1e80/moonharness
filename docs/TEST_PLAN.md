@@ -28,3 +28,10 @@ moon run --target native tests/process_group
 ```
 
 专项测试创建两层后代，并在就绪超时、场景超时、组长崩溃、SIGINT 和 SIGTERM 后检查后代 PID 从 /proc 消失，同时验证退出状态与报告。
+
+追加的关键验证包括日志写入故障、报告原子发布故障、路径校验、参数原样传递、日志截断和 100 次连续启动、回收与发布。Linux 的重复运行检查每轮回收后 PID 消失，Linux 进程组专项另外验证多层后代。
+
+```sh
+moon test --target native --package mik1e80/moonharness/runtime --file artifacts_wbtest.mbt
+moon run --target native tests/reliability -- --check-proc
+```

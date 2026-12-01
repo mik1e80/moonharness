@@ -17,7 +17,7 @@ moon run --target native cmd/moonharness -- report --latest
 
 MoonBit Native 构建产物使用 `.exe` 后缀，包括 Linux。示例启动 Auth、Storage 和 API 三个进程。Auth 和 Storage 可同时启动，API 等待两者就绪。Smoke 进程请求 API 的 `/summary` 并验证它确实组合了两个上游响应。启动计划是 `[["auth","storage"],["api"]]`，服务回收顺序是 API、Storage、Auth。
 
-运行后，CLI 打印报告路径。`.moonharness/<run-id>/` 包含 JSON 报告和每个进程的两路日志。退出状态为 0 表示成功，1 表示会话失败，2 表示调用、输入或报告写入错误。省略外部命令会在服务全部就绪之后立即结束会话。
+运行后，CLI 打印报告路径。`.moonharness/<run-id>/` 包含 report.json、events.jsonl、services.json 和每个进程的两路日志。服务和场景可以通过 MOONHARNESS_FIXTURE_DIR 共享临时数据，回收后目录自动移除。退出状态为 0 表示成功，1 表示会话失败，2 表示调用、输入或报告写入错误。省略外部命令会在服务全部就绪之后立即结束会话。
 
 ## 配置与实现
 
@@ -27,5 +27,6 @@ MoonBit Native 构建产物使用 `.exe` 后缀，包括 Linux。示例启动 Au
 - [生态对比](docs/ECOSYSTEM_GAP.md)
 - [关键测试与平台验证](docs/TEST_PLAN.md)
 - [项目申报说明](docs/PROPOSAL.md)
+- [MoonBit API](docs/API.md) · [路线图](docs/ROADMAP.md) · [发布准备](docs/RELEASE.md)
 
 Linux 需要 PATH 中的 util-linux setsid。超时、服务崩溃或收到中断时，运行器回收服务和场景进程组内的后代。仅运行受信任的本地配置和程序。参见 [安全说明](SECURITY.md)。
