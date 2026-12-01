@@ -1,0 +1,71 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "mik1e80/moonharness"
+
+// Values
+pub fn parse_config(String) -> Config raise ConfigError
+
+// Errors
+pub suberror ConfigError {
+  InvalidConfig(String, String)
+}
+pub fn ConfigError::output(Self, &Logger) -> Unit
+pub fn ConfigError::to_string(Self) -> String
+pub impl Show for ConfigError
+
+// Types and methods
+pub(all) struct Config {
+  limits : Limits
+  services : Array[Service]
+}
+
+pub struct Graph {
+  nodes : Array[String]
+  indexes : Map[String, Int32]
+  incoming : Array[Array[Int32]]
+  outgoing : Array[Array[Int32]]
+  sorted : Array[Int32]
+  tiers : Array[Array[Int32]]
+}
+pub fn Graph::affected(Self, String) -> Array[String]?
+pub fn Graph::build(Array[Service]) -> Self raise ConfigError
+pub fn Graph::dependencies(Self, String) -> Array[String]?
+pub fn Graph::layers(Self) -> Array[Array[String]]
+pub fn Graph::schedule(Self, Int32) -> Schedule
+pub fn Graph::shutdown_order(Self) -> Array[String]
+pub fn Graph::startup_order(Self) -> Array[String]
+
+pub(all) struct Limits {
+  max_parallel : Int32
+  startup_timeout_ms : Int32
+  shutdown_grace_ms : Int32
+  scenario_timeout_ms : Int32
+}
+
+pub(all) enum Probe {
+  Alive
+  Tcp(String, Int32, Int32)
+  Http(String, Int32, String, Int32, Int32)
+}
+
+pub struct Schedule {
+  graph : Graph
+  states : Array[Int32]
+  max_parallel : Int32
+}
+pub fn Schedule::complete(Self) -> Bool
+pub fn Schedule::dispatch(Self) -> Array[Int32]
+pub fn Schedule::has_dispatched(Self, Int32) -> Bool
+pub fn Schedule::ready(Self, Int32) -> Unit
+
+pub(all) struct Service {
+  name : String
+  program : String
+  args : Array[String]
+  cwd : String?
+  depends_on : Array[String]
+  ready : Probe
+}
+
+// Type aliases
+
+// Traits

@@ -68,3 +68,12 @@ fn session_failure(
 ) -> Failure {
   { phase, service: None, message, exit_code, affected: [], }
 }
+
+///|
+pub extend Event with ToJson::{to_json}
+
+///|
+pub extend Failure with ToJson::{to_json}
+
+///|
+pub extend RunReport with ToJson::{to_json}

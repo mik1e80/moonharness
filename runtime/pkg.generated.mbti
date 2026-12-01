@@ -1,12 +1,43 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "mik1e80/moonharness/runtime"
 
+import {
+  "mik1e80/moonharness",
+}
+
 // Values
+pub async fn run(@moonharness.Config, Array[String], output_root? : String) -> (RunReport, String)
 
 // Errors
 
 // Types and methods
-type Child
+pub(all) struct Event {
+  sequence : Int32
+  timestamp_ms : UInt64
+  event : String
+  service : String?
+  detail : String?
+} derive(ToJson)
+pub fn Event::to_json(Self) -> Json
+
+pub(all) struct Failure {
+  phase : String
+  service : String?
+  message : String
+  exit_code : Int32?
+  affected : Array[String]
+} derive(ToJson)
+pub fn Failure::to_json(Self) -> Json
+
+pub(all) struct RunReport {
+  version : Int32
+  run_id : String
+  success : Bool
+  failure : Failure?
+  events : Array[Event]
+  scenario_exit_code : Int32?
+} derive(ToJson)
+pub fn RunReport::to_json(Self) -> Json
 
 // Type aliases
 

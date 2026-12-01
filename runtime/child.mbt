@@ -2,7 +2,7 @@
 const LogLimit = 1_048_576
 
 ///|
-struct Child {
+priv struct Child {
   process : @process.Process
   drains : Array[@async.Task[Bool]]
 }
