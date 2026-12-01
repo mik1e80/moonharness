@@ -1,0 +1,100 @@
+///|
+extern "c" fn exit_process(code : Int32) = "exit"
+
+///|
+const Usage = "Usage: moonharness validate|plan --config FILE\n       moonharness run --config FILE [-- PROGRAM [ARG ...]]\n       moonharness report --latest|FILE"
+
+///|
+async fn read_config(path : String) -> @harness.Config {
+  let input = @fs.open(path, mode=ReadOnly)
+  defer input.close()
+  guard input.kind() is Regular else {
+    fail("configuration must be a regular local file")
+  }
+  let size = input.size()
+  guard size <= 1_048_576L else { fail("configuration exceeds 1 MiB") }
+  let contents = input.read_exactly_at(size.to_int(), position=0L)
+  let config = @harness.parse_config(@utf8.decode(contents))
+  for service in config.services {
+    if service.cwd is Some(path) {
+      let resolved = @fs.realpath(path)
+      guard @fs.kind(resolved) is Directory else {
+        fail("working directory for \{service.name} is not a directory")
+      }
+    }
+  }
+  config
+}
+
+///|
+async fn latest_report() -> String {
+  let entries = @fs.readdir(".moonharness", sort=true)
+  for name in entries.rev() {
+    let path = ".moonharness/\{name}/report.json"
+    if (Some(@fs.kind(path, follow_symlink=false)) catch { _ => None })
+      is Some(Regular) {
+      return path
+    }
+  }
+  fail("no completed run report")
+}
+
+///|
+async fn command(args : ArrayView[String]) -> Int32 {
+  match args {
+    ["--help"] | ["-h"] => {
+      println(Usage)
+      0
+    }
+    ["report", path] => {
+      let path = if path == "--latest" { latest_report() } else { path }
+      println(@fs.read_file(path).text())
+      0
+    }
+    ["validate", "--config", path] => {
+      let config = read_config(path)
+      ignore(@harness.Graph::build(config.services))
+      println("valid")
+      0
+    }
+    ["plan", "--config", path] => {
+      let graph = @harness.Graph::build(read_config(path).services)
+      let result : Json = {
+        "layers": Json(graph.layers()),
+        "startup_order": Json(graph.startup_order()),
+        "shutdown_order": Json(graph.shutdown_order()),
+      }
+      println(result.stringify())
+      0
+    }
+    ["run", "--config", path, .. tail] => {
+      let scenario = match tail {
+        [] => []
+        ["--", program, .. rest] => [program, ..rest]
+        _ => fail(Usage)
+      }
+      let (report, report_path) = @runtime.run(read_config(path), scenario)
+      println(report_path)
+      if report.success {
+        0
+      } else {
+        1
+      }
+    }
+    _ => fail(Usage)
+  }
+}
+
+///|
+async fn main {
+  @signal.set_global_cancellation_signals([SIGINT, SIGTERM])
+  let code = command(@env.args()[1:]) catch {
+    error => {
+      @stdio.stderr.write("moonharness: \{error}\n")
+      2
+    }
+  }
+  if code != 0 {
+    exit_process(code)
+  }
+}
