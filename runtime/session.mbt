@@ -266,7 +266,14 @@ pub async fn run(
     .map(fn(byte) { byte.to_int().to_string() })
     .join("-")
   let run_id = "\{@env.now()}-\{unique}"
-  @fs.mkdir(output_root, recursive=true, permission=0o700)
+  @fs.mkdir(output_root, recursive=true, permission=0o700) catch {
+    error => {
+      let existing = Some(@fs.kind(output_root, follow_symlink=false)) catch {
+        _ => None
+      }
+      guard existing is Some(Directory) else { raise error }
+    }
+  }
   let directory = "\{@fs.realpath(output_root)}/\{run_id}"
   @fs.mkdir(directory, permission=0o700)
   let session : Session = {

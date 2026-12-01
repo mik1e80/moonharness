@@ -1,18 +1,18 @@
 ///|
 /// Timing and resource bounds for one session, in milliseconds.
 pub(all) struct Limits {
-  max_parallel : Int
-  startup_timeout_ms : Int
-  shutdown_grace_ms : Int
-  scenario_timeout_ms : Int
+  max_parallel : Int32
+  startup_timeout_ms : Int32
+  shutdown_grace_ms : Int32
+  scenario_timeout_ms : Int32
 }
 
 ///|
 /// Readiness is either process liveness, TCP connectivity, or a local HTTP status.
 pub(all) enum Probe {
   Alive
-  Tcp(String, Int, Int)
-  Http(String, Int, String, Int, Int)
+  Tcp(String, Int32, Int32)
+  Http(String, Int32, String, Int32, Int32)
 }
 
 ///|
@@ -39,7 +39,7 @@ pub suberror ConfigError {
 }
 
 ///|
-pub impl Show for ConfigError with output(self, logger) {
+pub impl Show for ConfigError with fn output(self, logger) {
   let InvalidConfig(path, reason) = self
   logger.write_string("\{path}: \{reason}")
 }
