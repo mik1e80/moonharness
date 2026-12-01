@@ -27,6 +27,8 @@ jobs:
         run: moon test --target wasm-gc --package mik1e80/moonharness --file graph_test.mbt
       - name: Run native integration cases
         run: moon run --target native tests/e2e
+      - name: Verify Linux group cleanup
+        run: moon run --target native tests/process_group
       - name: Verify CLI startup plan
         run: moon run --target native cmd/moonharness -- plan --config examples/multi-service/config.json
       - name: Archive integration reports
@@ -34,6 +36,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: integration-reports
-          path: .moonharness/*/report.json
+          path: |
+            .moonharness/*/report.json
+            .moonharness/process-group-*/*/.moonharness/*/report.json
           include-hidden-files: true
           if-no-files-found: ignore
