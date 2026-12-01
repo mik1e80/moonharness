@@ -60,7 +60,7 @@ async fn main {
           () => serve("storage", @string.parse_int(port)),
           no_wait=true,
         )
-        @async.sleep(1200)
+        @async.sleep(3000)
         fail("intentional running fixture crash")
       })
     [role, port] => serve(role, @string.parse_int(port))

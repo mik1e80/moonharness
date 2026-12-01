@@ -1,0 +1,113 @@
+///|
+fn assert_reaped(report : @runtime.RunReport) -> Unit raise {
+  let started = report.events.filter(fn(event) {
+    event.event == "service_started"
+  })
+  let stopped = report.events.filter(fn(event) {
+    event.event == "stopped" && event.service is Some(_)
+  })
+  assert_eq(
+    stopped.map(fn(event) { event.service }),
+    started.map(fn(event) { event.service }).rev(),
+  )
+  assert_false(
+    report.events.iter().any(fn(event) { event.event == "cleanup_failed" }),
+  )
+}
+
+///|
+fn with_service(
+  config : @harness.Config,
+  name : String,
+  args : Array[String],
+  ready? : @harness.Probe,
+) -> @harness.Config {
+  {
+    ..config,
+    services: config.services.map(fn(service) {
+      if service.name == name {
+        { ..service, args, ready: ready.unwrap_or(service.ready), }
+      } else {
+        service
+      }
+    }),
+  }
+}
+
+///|
+async fn main {
+  let program = @env.args()
+    .get(1)
+    .unwrap_or("_build/native/debug/build/examples/fixture/fixture")
+  let config = @harness.parse_config(
+    @fs.read_file("examples/multi-service/config.json").text(),
+  )
+  let config = {
+    ..config,
+    services: config.services.map(fn(service) { { ..service, program, } }),
+  }
+  let (success, path) = @runtime.run(config, [program, "smoke"])
+  assert_true(success.success)
+  assert_eq(success.scenario_exit_code, Some(0))
+  assert_reaped(success)
+  let raw = @fs.read_file(path).text()
+  assert_true(raw.contains("\"success\":true"))
+  let ready = success.events.filter(fn(event) { event.event == "service_ready" })
+  assert_eq(ready.length(), 3)
+  assert_eq(ready[2].service, Some("api"))
+  let api_start = success.events
+    .iter()
+    .find_first(fn(event) {
+      event.event == "service_starting" && event.service == Some("api")
+    })
+    .unwrap()
+  assert_true(
+    ready[0].sequence < api_start.sequence &&
+    ready[1].sequence < api_start.sequence,
+  )
+  println("PASS successful DAG, HTTP scenario and reverse shutdown")
+
+  let (early, _) = @runtime.run(with_service(config, "auth", ["fail"]), [])
+  guard !early.success && early.failure is Some(cause) else {
+    fail("expected startup failure")
+  }
+  assert_eq(cause.service, Some("auth"))
+  assert_eq(cause.affected, ["api"])
+  assert_true(
+    early.events
+    .iter()
+    .any(fn(event) {
+      event.event == "service_blocked" && event.service == Some("api")
+    }),
+  )
+  assert_reaped(early)
+  println("PASS early dependency crash blocks API")
+
+  let timeout = with_service(
+    config,
+    "storage",
+    ["idle"],
+    ready=Http("127.0.0.1", 18082, "/health", 200, 900),
+  )
+  let (slow, _) = @runtime.run(timeout, [])
+  guard !slow.success && slow.failure is Some(cause) else {
+    fail("expected a readiness timeout")
+  }
+  assert_eq(cause.phase, "readiness")
+  assert_eq(cause.service, Some("storage"))
+  assert_reaped(slow)
+  println("PASS probe timeout rolls back started services")
+
+  let (crashed, _) = @runtime.run(
+    with_service(config, "storage", ["crash", "18082"]),
+    [program, "idle"],
+  )
+  guard !crashed.success && crashed.failure is Some(cause) else {
+    fail("expected a running service crash")
+  }
+  assert_eq(cause.phase, "scenario")
+  assert_eq(cause.service, Some("storage"))
+  assert_true(cause.exit_code is Some(code) && code != 0)
+  assert_reaped(crashed)
+  println("PASS running dependency crash stops scenario and other services")
+}
