@@ -8,7 +8,7 @@ const Leaf = "trap '' TERM; printf '%s\\n' \"$$\" > leaf.pid; exec /bin/sleep 12
 const Branch = "trap '' TERM; printf '%s\\n' \"$$\" > branch.pid; /bin/sh -c \"$1\" leaf & wait"
 
 ///|
-const Tree = "/bin/sh -c \"$1\" branch \"$2\" & if [ \"$3\" = crash ]; then while [ ! -s leaf.pid ]; do /bin/sleep 0.01; done; exit 23; fi; wait"
+const Tree = "/bin/sh -c \"$1\" branch \"$2\" & if [ \"$3\" = crash ]; then while [ ! -s leaf.pid ] || [ ! -f scenario.started ]; do /bin/sleep 0.01; done; exit 23; fi; wait"
 
 ///|
 async fn marker(path : String) -> String {
@@ -88,6 +88,10 @@ async fn check_case(
   let args = ["run", "--config", "config.json"]
   if kind == "scenario" {
     args.append(["--", "/bin/sh", "-c", Tree, "tree", Branch, Leaf, "wait"])
+  } else if kind == "crash" {
+    args.append([
+      "--", "/bin/sh", "-c", ": > scenario.started; exec /bin/sleep 12",
+    ])
   } else if kind != "readiness" {
     args.append(["--", "/bin/sleep", "12"])
   }
