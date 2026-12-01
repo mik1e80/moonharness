@@ -52,6 +52,7 @@ async fn main {
       }
       println(actual)
     }
+    ["echo", value] => println(value)
     ["fail"] => fail("intentional fixture failure")
     ["idle"] => @async.sleep(30000)
     ["crash", port] =>
