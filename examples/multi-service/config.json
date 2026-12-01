@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "limits": {
+    "max_parallel": 2
+  },
+  "services": [
+    {
+      "name": "auth",
+      "program": "_build/native/debug/build/examples/fixture/fixture",
+      "args": [
+        "auth",
+        "18081"
+      ],
+      "ready": {
+        "kind": "tcp",
+        "port": 18081
+      }
+    },
+    {
+      "name": "storage",
+      "program": "_build/native/debug/build/examples/fixture/fixture",
+      "args": [
+        "storage",
+        "18082"
+      ],
+      "ready": {
+        "kind": "http",
+        "port": 18082,
+        "path": "/health"
+      }
+    },
+    {
+      "name": "api",
+      "program": "_build/native/debug/build/examples/fixture/fixture",
+      "args": [
+        "api",
+        "18080"
+      ],
+      "depends_on": [
+        "auth",
+        "storage"
+      ],
+      "ready": {
+        "kind": "http",
+        "port": 18080,
+        "path": "/health"
+      }
+    }
+  ]
+}
