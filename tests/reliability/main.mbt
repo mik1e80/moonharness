@@ -38,10 +38,10 @@ async fn verify_run(root : String, round : Int32, check_proc : Bool) -> Unit {
     services: config.services.map(fn(service) { { ..service, program, } }),
   }
   let literal = "argument with spaces, * and ; kept verbatim"
-  let command = if round == 0 {
-    [program, "write-fixture", literal]
-  } else {
-    []
+  let command = match round {
+    0 => [program, "write-fixture", literal]
+    1 => [program, "large-log"]
+    _ => []
   }
   let (report, path) = @runtime.run(
     config,
@@ -99,6 +99,21 @@ async fn verify_run(root : String, round : Int32, check_proc : Bool) -> Unit {
       literal,
     )
     println("PASS versioned sidecars and literal argument forwarding")
+  }
+  if round == 1 {
+    let log = @fs.open(directory + "/scenario.stdout.log", mode=ReadOnly)
+    let size = log.size()
+    log.close()
+    assert_eq(size, 1_048_576L)
+    assert_true(
+      report.events
+      .iter()
+      .any(fn(event) {
+        event.event == "log_capture" &&
+        event.service is None &&
+        event.detail == Some("truncated")
+      }),
+    )
   }
   @fs.rmdir(directory, recursive=true)
 }

@@ -53,6 +53,7 @@ async fn main {
       println(actual)
     }
     ["echo", value] => println(value)
+    ["large-log"] => println("x".repeat(1_049_000))
     ["write-fixture", value] => {
       guard @env.get_env_var("MOONHARNESS_FIXTURE_DIR") is Some(directory) else {
         fail("missing fixture directory")
