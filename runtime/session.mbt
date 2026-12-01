@@ -254,12 +254,18 @@ async fn Session::cleanup(self : Session, failure : Failure?) -> Failure? {
 
 ///|
 /// Run a trusted configuration and write a versioned report into a fresh directory.
+/// On Linux, set reap_orphans only in a dedicated process: it enables process-wide
+/// adoption of orphaned descendants. MoonHarness reaps only its managed groups.
 pub async fn run(
   config : @harness.Config,
   command : Array[String],
   output_root~ : String = ".moonharness",
+  reap_orphans~ : Bool = false,
 ) -> (RunReport, String) {
   let graph = @harness.Graph::build(config.services)
+  if reap_orphans {
+    enable_orphan_reaping()
+  }
   let count = config.services.length()
   guard @env.rand(12) is Some(entropy) else {
     fail("cannot allocate a unique run directory")

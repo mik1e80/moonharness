@@ -4,6 +4,23 @@ extern "c" fn signal_group(pid : Int32, action : Int32) -> Int32 = "moonharness_
 
 ///|
 #cfg(platform="linux")
+extern "c" fn enable_subreaper() -> Int32 = "moonharness_enable_subreaper"
+
+///|
+#cfg(platform="linux")
+extern "c" fn reap_group_child(pid : Int32) -> Int32 = "moonharness_reap_group_child"
+
+///|
+#cfg(platform="linux")
+fn enable_orphan_reaping() -> Unit raise {
+  let errno = enable_subreaper()
+  guard errno == 0 else {
+    fail("could not enable Linux child subreaper: errno \{errno}")
+  }
+}
+
+///|
+#cfg(platform="linux")
 fn launch_command(
   program : String,
   args : Array[String],
@@ -25,9 +42,23 @@ fn group_exists(pid : Int32, action : Int32) -> Bool raise {
 
 ///|
 #cfg(platform="linux")
-async fn wait_for_group(pid : Int32, timeout : Int32) -> Bool {
+async fn wait_for_group(process : @process.Process, timeout : Int32) -> Bool {
+  let pid = process.pid
   let gone = @async.with_timeout_opt(timeout, async fn() {
-    while group_exists(pid, 0) {
+    for ;; {
+      // waitpid must never consume a status owned by moonbitlang/async.
+      if process.try_wait() is Some(_) {
+        for ;; {
+          match reap_group_child(pid) {
+            0 => break
+            1 => ()
+            errno => fail("reaping Linux process group \{pid}: errno \{-errno}")
+          }
+        }
+      }
+      if !group_exists(pid, 0) {
+        break
+      }
       @async.sleep(10)
     }
   })
@@ -51,9 +82,9 @@ async fn stop_process(process : @process.Process, grace : Int32) -> Int32? {
     guard code is Some(_) else { return None }
     signalled = group_exists(pid, 1)
   }
-  if signalled && !wait_for_group(pid, grace) {
+  if signalled && !wait_for_group(process, grace) {
     ignore(group_exists(pid, 2))
-    guard wait_for_group(pid, 2000) else {
+    guard wait_for_group(process, 2000) else {
       fail("process group \{pid} still exists after SIGKILL")
     }
   }

@@ -2,6 +2,8 @@
 #include <errno.h>
 #include <signal.h>
 #include <stdint.h>
+#include <sys/prctl.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 /* Probe, terminate gracefully, or kill. 1 means the group is gone. */
@@ -21,6 +23,26 @@ int32_t moonharness_signal_group(int32_t pid, int32_t action) {
   }
   int error = errno;
   return error == ESRCH ? 1 : -error;
+}
+
+int32_t moonharness_enable_subreaper(void) {
+  return prctl(PR_SET_CHILD_SUBREAPER, 1L, 0L, 0L, 0L) == 0 ? 0 : errno;
+}
+
+/* Called only after the async backend has collected the direct child. */
+int32_t moonharness_reap_group_child(int32_t pid) {
+  if (pid <= 1 || (pid_t)pid == getpgrp()) {
+    return -EINVAL;
+  }
+  pid_t result = waitpid(-(pid_t)pid, NULL, WNOHANG);
+  if (result > 0 || result == 0) {
+    return result > 0 ? 1 : 0;
+  }
+  int error = errno;
+  if (error == EINTR) {
+    return 1;
+  }
+  return error == ECHILD ? 0 : -error;
 }
 #else
 typedef int moonharness_process_groups_are_linux_only;

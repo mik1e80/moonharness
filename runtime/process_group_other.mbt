@@ -13,3 +13,9 @@ async fn stop_process(process : @process.Process, grace : Int32) -> Int32? {
   process.cancel()
   @async.with_timeout_opt(grace + 2000, () => process.wait())
 }
+
+///|
+#cfg(not(platform="linux"))
+fn enable_orphan_reaping() -> Unit {
+  ()
+}

@@ -73,7 +73,11 @@ async fn command(args : ArrayView[String]) -> Int32 {
         ["--", program, .. rest] => [program, ..rest]
         _ => fail(Usage)
       }
-      let (report, report_path) = @runtime.run(read_config(path), scenario)
+      let (report, report_path) = @runtime.run(
+        read_config(path),
+        scenario,
+        reap_orphans=true,
+      )
       println(report_path)
       if report.success {
         0

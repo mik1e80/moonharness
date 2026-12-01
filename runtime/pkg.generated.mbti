@@ -6,7 +6,7 @@ import {
 }
 
 // Values
-pub async fn run(@moonharness.Config, Array[String], output_root? : String) -> (RunReport, String)
+pub async fn run(@moonharness.Config, Array[String], output_root? : String, reap_orphans? : Bool) -> (RunReport, String)
 
 // Errors
 
