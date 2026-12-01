@@ -19,6 +19,7 @@ jobs:
       - name: Check and build
         run: |
           moon version --all
+          moon update
           moon check --target native --deny-warn
           moon fmt --check
           moon build --target native cmd/moonharness examples/fixture
