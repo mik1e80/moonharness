@@ -1,0 +1,6 @@
+name = "mik1e80/moonharness"
+version = "0.1.0"
+repository = "https://github.com/mik1e80/moonharness"
+license = "Apache-2.0"
+description = "Dependency-aware integration test orchestration in MoonBit"
+preferred_target = "native"
