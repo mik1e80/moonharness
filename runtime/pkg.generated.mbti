@@ -17,8 +17,9 @@ pub(all) struct Event {
   event : String
   service : String?
   detail : String?
-} derive(ToJson)
+}
 pub fn Event::to_json(Self) -> Json
+pub impl ToJson for Event
 
 pub(all) struct Failure {
   phase : String
@@ -26,8 +27,9 @@ pub(all) struct Failure {
   message : String
   exit_code : Int32?
   affected : Array[String]
-} derive(ToJson)
+}
 pub fn Failure::to_json(Self) -> Json
+pub impl ToJson for Failure
 
 pub(all) struct RunReport {
   version : Int32
@@ -36,8 +38,9 @@ pub(all) struct RunReport {
   failure : Failure?
   events : Array[Event]
   scenario_exit_code : Int32?
-} derive(ToJson)
+}
 pub fn RunReport::to_json(Self) -> Json
+pub impl ToJson for RunReport
 
 // Type aliases
 
