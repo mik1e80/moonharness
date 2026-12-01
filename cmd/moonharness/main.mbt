@@ -90,7 +90,9 @@ async fn main {
   @signal.set_global_cancellation_signals([SIGINT, SIGTERM])
   let code = command(@env.args()[1:]) catch {
     error => {
-      @stdio.stderr.write("moonharness: \{error}\n")
+      @async.protect_from_cancel(() => {
+        @io.Writer::write(@stdio.stderr, "moonharness: \{error}\n")
+      })
       2
     }
   }

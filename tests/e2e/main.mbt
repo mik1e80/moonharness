@@ -35,7 +35,7 @@ fn with_service(
 }
 
 ///|
-async fn main {
+async fn verify_cases() -> Unit {
   let program = @env.args()
     .get(1)
     .unwrap_or("_build/native/debug/build/examples/fixture/fixture")
@@ -110,4 +110,9 @@ async fn main {
   assert_true(cause.exit_code is Some(code) && code != 0)
   assert_reaped(crashed)
   println("PASS running dependency crash stops scenario and other services")
+}
+
+///|
+async fn main {
+  @async.with_timeout(45000, verify_cases)
 }
