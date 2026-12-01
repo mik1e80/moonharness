@@ -1,10 +1,13 @@
-#if defined(__linux__)
 #include <errno.h>
-#include <signal.h>
 #include <stdint.h>
+
+#if defined(__linux__)
+#include <signal.h>
 #include <sys/prctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+int32_t moonharness_has_linux_groups(void) { return 1; }
 
 /* Probe, terminate gracefully, or kill. 1 means the group is gone. */
 int32_t moonharness_signal_group(int32_t pid, int32_t action) {
@@ -45,5 +48,15 @@ int32_t moonharness_reap_group_child(int32_t pid) {
   return error == ECHILD ? 0 : -error;
 }
 #else
-typedef int moonharness_process_groups_are_linux_only;
+int32_t moonharness_has_linux_groups(void) { return 0; }
+int32_t moonharness_signal_group(int32_t pid, int32_t action) {
+  (void)pid;
+  (void)action;
+  return -ENOSYS;
+}
+int32_t moonharness_enable_subreaper(void) { return ENOSYS; }
+int32_t moonharness_reap_group_child(int32_t pid) {
+  (void)pid;
+  return -ENOSYS;
+}
 #endif

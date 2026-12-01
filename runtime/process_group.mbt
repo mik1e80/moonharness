@@ -1,18 +1,18 @@
 ///|
-#cfg(platform="linux")
+extern "c" fn has_linux_groups() -> Bool = "moonharness_has_linux_groups"
+
+///|
 extern "c" fn signal_group(pid : Int32, action : Int32) -> Int32 = "moonharness_signal_group"
 
 ///|
-#cfg(platform="linux")
 extern "c" fn enable_subreaper() -> Int32 = "moonharness_enable_subreaper"
 
 ///|
-#cfg(platform="linux")
 extern "c" fn reap_group_child(pid : Int32) -> Int32 = "moonharness_reap_group_child"
 
 ///|
-#cfg(platform="linux")
 fn enable_orphan_reaping() -> Unit raise {
+  guard has_linux_groups() else { return }
   let errno = enable_subreaper()
   guard errno == 0 else {
     fail("could not enable Linux child subreaper: errno \{errno}")
@@ -20,18 +20,20 @@ fn enable_orphan_reaping() -> Unit raise {
 }
 
 ///|
-#cfg(platform="linux")
 fn launch_command(
   program : String,
   args : Array[String],
 ) -> (String, Array[String]) {
   // The async backend spawns into our current group, so its child is not
   // already a group leader. setsid execs in place and preserves the child PID.
-  ("setsid", ["--", program, ..args])
+  if has_linux_groups() {
+    ("setsid", ["--", program, ..args])
+  } else {
+    (program, args)
+  }
 }
 
 ///|
-#cfg(platform="linux")
 fn group_exists(pid : Int32, action : Int32) -> Bool raise {
   match signal_group(pid, action) {
     0 => true
@@ -41,7 +43,6 @@ fn group_exists(pid : Int32, action : Int32) -> Bool raise {
 }
 
 ///|
-#cfg(platform="linux")
 async fn wait_for_group(process : @process.Process, timeout : Int32) -> Bool {
   let pid = process.pid
   let gone = @async.with_timeout_opt(timeout, async fn() {
@@ -66,8 +67,11 @@ async fn wait_for_group(process : @process.Process, timeout : Int32) -> Bool {
 }
 
 ///|
-#cfg(platform="linux")
 async fn stop_process(process : @process.Process, grace : Int32) -> Int32? {
+  guard has_linux_groups() else {
+    process.cancel()
+    return @async.with_timeout_opt(grace + 2000, () => process.wait())
+  }
   let pid = process.pid
   let mut code = process.try_wait()
   let mut signalled = group_exists(pid, 1)
