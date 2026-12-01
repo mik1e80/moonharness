@@ -6,7 +6,7 @@ pub(all) struct Event {
   event : String
   service : String?
   detail : String?
-} derive(ToJson)
+}
 
 ///|
 pub(all) struct Failure {
@@ -15,7 +15,7 @@ pub(all) struct Failure {
   message : String
   exit_code : Int32?
   affected : Array[String]
-} derive(ToJson)
+}
 
 ///|
 pub(all) struct RunReport {
@@ -25,7 +25,7 @@ pub(all) struct RunReport {
   failure : Failure?
   events : Array[Event]
   scenario_exit_code : Int32?
-} derive(ToJson)
+}
 
 ///|
 fn record(
@@ -77,3 +77,51 @@ pub extend Failure with ToJson::{to_json}
 
 ///|
 pub extend RunReport with ToJson::{to_json}
+
+///|
+fn[T : ToJson] json_optional(
+  fields : Map[String, Json],
+  key : String,
+  value : T?,
+) -> Unit {
+  if value is Some(value) {
+    fields[key] = Json(value)
+  }
+}
+
+///|
+pub impl ToJson for Event with fn to_json(self) {
+  let fields : Map[String, Json] = {
+    "sequence": Json(self.sequence),
+    "timestamp_ms": Json(self.timestamp_ms.to_string()),
+    "event": Json(self.event),
+  }
+  json_optional(fields, "service", self.service)
+  json_optional(fields, "detail", self.detail)
+  Json::object(fields)
+}
+
+///|
+pub impl ToJson for Failure with fn to_json(self) {
+  let fields : Map[String, Json] = {
+    "phase": Json(self.phase),
+    "message": Json(self.message),
+    "affected": Json(self.affected),
+  }
+  json_optional(fields, "service", self.service)
+  json_optional(fields, "exit_code", self.exit_code)
+  Json::object(fields)
+}
+
+///|
+pub impl ToJson for RunReport with fn to_json(self) {
+  let fields : Map[String, Json] = {
+    "version": Json(self.version),
+    "run_id": Json(self.run_id),
+    "success": Json(self.success),
+    "events": Json(self.events),
+  }
+  json_optional(fields, "failure", self.failure)
+  json_optional(fields, "scenario_exit_code", self.scenario_exit_code)
+  Json::object(fields)
+}
