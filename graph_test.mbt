@@ -39,3 +39,19 @@ test "unknown fields produce a path without executing a program" {
   guard result is Err(error) else { fail("expected an unknown field") }
   assert_true(error.to_string().contains("$.services[0].readiness"))
 }
+
+///|
+test "ready dependencies advance while an independent service is still starting" {
+  let input =
+    #|{"version":1,"services":[{"name":"a","program":"demo"},{"name":"b","program":"demo"},{"name":"c","program":"demo","depends_on":["a"]}]}
+  let config = @moonharness.parse_config(input)
+  let schedule = @moonharness.Graph::build(config.services).schedule(2)
+  assert_eq(schedule.dispatch(), [0, 1])
+  assert_eq(schedule.dispatch(), [])
+  schedule.ready(0)
+  assert_eq(schedule.dispatch(), [2])
+  assert_false(schedule.complete())
+  schedule.ready(2)
+  schedule.ready(1)
+  assert_true(schedule.complete())
+}
