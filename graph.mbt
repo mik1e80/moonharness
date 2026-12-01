@@ -45,6 +45,9 @@ pub fn Graph::build(services : Array[Service]) -> Graph raise ConfigError {
   let incoming = Array::makei(nodes.length(), fn(_) { [] })
   let outgoing = Array::makei(nodes.length(), fn(_) { [] })
   for i, name in nodes {
+    guard valid_service_name(name) else {
+      raise invalid("$.services[\{i}].name", "invalid service name")
+    }
     if indexes.contains(name) {
       raise invalid("$.services[\{i}].name", "duplicate service '\{name}'")
     }

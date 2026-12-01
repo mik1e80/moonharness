@@ -22,3 +22,5 @@
 | limits.scenario_timeout_ms | 默认 60000，范围 1–3600000 |
 
 相对 cwd 以启动 CLI 时的当前目录为基准。程序的查找遵循平台与进程库的可执行文件查找规则。依赖和配置诊断包含 JSON 字段路径。validate 和 plan 不执行配置中的程序。
+
+[JSON Schema](config.schema.json) 可用于编辑器提示。服务名唯一性、依赖目标、环和实际目录由 MoonHarness 校验。

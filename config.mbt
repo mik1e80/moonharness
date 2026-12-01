@@ -2,6 +2,17 @@
 pub extend ConfigError with Show::{to_string, output}
 
 ///|
+fn valid_service_name(name : String) -> Bool {
+  name.length() > 0 &&
+  name.length() <= 64 &&
+  name
+  .to_array()
+  .all(fn(c) {
+    (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_'
+  })
+}
+
+///|
 fn invalid(path : String, message : String) -> ConfigError {
   InvalidConfig(path, message)
 }
@@ -181,12 +192,7 @@ pub fn parse_config(input : String) -> Config raise ConfigError {
       "name", "program", "args", "cwd", "depends_on", "ready",
     ])
     let name = string_field(object, "name", path)
-    guard name.length() <= 64 &&
-      name
-      .to_array()
-      .all(fn(c) {
-        (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_'
-      }) else {
+    guard valid_service_name(name) else {
       raise invalid(
         "\{path}.name",
         "use up to 64 ASCII lowercase letters, digits, hyphens or underscores",
