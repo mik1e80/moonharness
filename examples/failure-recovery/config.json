@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "limits": {
+    "max_parallel": 2
+  },
+  "services": [
+    {
+      "name": "worker",
+      "program": "_build/native/debug/build/examples/fixture/fixture.exe",
+      "args": [
+        "idle"
+      ]
+    },
+    {
+      "name": "auth",
+      "program": "_build/native/debug/build/examples/fixture/fixture.exe",
+      "args": [
+        "fail"
+      ],
+      "ready": {
+        "kind": "tcp",
+        "host": "127.0.0.1",
+        "port": 18081,
+        "timeout_ms": 2000
+      }
+    },
+    {
+      "name": "api",
+      "program": "_build/native/debug/build/examples/fixture/fixture.exe",
+      "args": [
+        "idle"
+      ],
+      "depends_on": [
+        "worker",
+        "auth"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "services": [
+    {
+      "name": "worker",
+      "program": "_build/native/debug/build/examples/fixture/fixture.exe",
+      "args": [
+        "idle"
+      ]
+    }
+  ]
+}

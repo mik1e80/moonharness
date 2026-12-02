@@ -24,6 +24,8 @@ MoonBit Native 构建产物使用 `.exe` 后缀，包括 Linux。示例启动 Au
 
 运行后，CLI 打印报告路径。`.moonharness/<run-id>/` 包含 report.json、events.jsonl、services.json 和每个进程的两路日志。服务和场景可以通过 MOONHARNESS_FIXTURE_DIR 共享临时数据，回收后目录自动移除。退出状态为 0 表示成功，1 表示会话失败，2 表示调用、输入或报告写入错误。省略外部命令会在服务全部就绪之后立即结束会话。
 
+[更多可运行示例](examples/README.md) 包含单服务启动和依赖故障回滚。
+
 ## 配置与实现
 
 - [配置字段、默认值和路径规则](docs/CONFIG.md)

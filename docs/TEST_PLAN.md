@@ -35,3 +35,5 @@ moon run --target native tests/process_group
 moon test --target native --package mik1e80/moonharness/runtime --file artifacts_wbtest.mbt
 moon run --target native tests/reliability -- --check-proc
 ```
+
+[发布提交的 Linux CI](https://github.com/mik1e80/moonharness/actions/runs/46644603790) 已通过上述关键检查，并归档三服务及进程组验证的 JSON 报告。[可运行示例](../examples/README.md) 提供单服务、三服务和故障回滚的命令，其中单服务和故障回滚已在 Windows Native 上分别验证预期退出状态、根因、阻断和回收。
