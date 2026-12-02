@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (development)
+## [0.1.0](https://github.com/mik1e80/moonharness/releases/tag/v0.1.0)
 
 - Versioned JSON configuration and stable dependency planning.
 - Bounded startup, TCP and HTTP probes, failure propagation, and reverse teardown.

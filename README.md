@@ -2,6 +2,11 @@
 
 MoonHarness 是用 MoonBit 编写的多进程集成测试编排引擎。配置先构建服务依赖图，再按就绪状态启动下游。运行结束时按逆拓扑顺序回收已启动的进程，并输出可定位到根因服务的 JSON 报告。
 
+## v0.1.0 已发布
+
+- [GitHub Release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.0) 提供 Linux x86-64 二进制、模块源码和 SHA-256 校验文件。
+- [Mooncakes](https://mooncakes.io/docs/mik1e80/moonharness%400.1.0) 提供 MoonBit 模块，可用 `moon add mik1e80/moonharness@0.1.0` 安装。
+
 ## 快速体验
 
 安装 [MoonBit 工具链](https://www.moonbitlang.com/download/) 和 Native C 编译环境后，在仓库根目录执行。示例会占用本机 TCP 端口 18080–18082。
@@ -27,6 +32,6 @@ MoonBit Native 构建产物使用 `.exe` 后缀，包括 Linux。示例启动 Au
 - [生态对比](docs/ECOSYSTEM_GAP.md)
 - [关键测试与平台验证](docs/TEST_PLAN.md)
 - [项目申报说明](docs/PROPOSAL.md)
-- [MoonBit API](docs/API.md) · [路线图](docs/ROADMAP.md) · [发布准备](docs/RELEASE.md)
+- [MoonBit API](docs/API.md) · [路线图](docs/ROADMAP.md) · [发布记录](docs/RELEASE.md)
 
 Linux 需要 PATH 中的 util-linux setsid。超时、服务崩溃或收到中断时，运行器回收服务和场景进程组内的后代。仅运行受信任的本地配置和程序。参见 [安全说明](SECURITY.md)。

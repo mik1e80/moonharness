@@ -1,4 +1,12 @@
-# v0.1.0 release preparation
+# Release history and checklist
+
+## v0.1.0 published
+
+- [GitHub Release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.0) includes the Linux x86-64 binary, module source archive and SHA-256 checksums.
+- [Mooncakes package](https://mooncakes.io/docs/mik1e80/moonharness%400.1.0) is public. A separate MoonBit project downloaded version 0.1.0, imported it and ran a configuration and dependency planning smoke check.
+- Both publications use tag v0.1.0 (fd48a3b). [Linux CI](https://github.com/mik1e80/moonharness/actions/runs/46644603790) passed for that commit.
+
+## Checklist for future releases
 
 Use the tagged commit as the source of truth when publishing. The verification workflow is deliberately scoped to configuration, scheduling, runtime and I/O checks.
 
