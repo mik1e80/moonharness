@@ -4,8 +4,10 @@ MoonHarness 是用 MoonBit 编写的多进程集成测试编排引擎。配置�
 
 ## v0.1.0 已发布
 
-- [GitHub Release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.0) 提供 Linux x86-64 二进制、模块源码和 SHA-256 校验文件。
+- [GitHub Release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.0) 保留模块源码与历史校验文件。原 Linux x86-64 二进制因缺少适用的第三方声明已撤下。
 - [Mooncakes](https://mooncakes.io/docs/mik1e80/moonharness%400.1.0) 提供 MoonBit 模块，可用 `moon add mik1e80/moonharness@0.1.0` 安装。
+
+v0.1.1 整改版补齐再分发所需的第三方材料。自有源码采用 [Apache-2.0](LICENSE)。发布包的第三方许可见 [NOTICE](NOTICE)、[第三方索引](THIRD_PARTY_NOTICES.md)及[发布记录](docs/RELEASE.md)。
 
 ## 快速体验
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Add the complete upstream notices, including Go BSD-3-Clause, to release and module archives.
+- Verify the resolved toolchain, license hashes, Linux links, SBOM and final archives before upload.
+- Withdraw the original v0.1.0 Linux binary and older incomplete CI candidate archives.
+
 ## [0.1.0](https://github.com/mik1e80/moonharness/releases/tag/v0.1.0)
 
 - Versioned JSON configuration and stable dependency planning.
