@@ -34,10 +34,11 @@ async fn read_config(path : String) -> @harness.Config {
 }
 
 ///|
-async fn latest_report() -> String {
-  let entries = @fs.readdir(".moonharness", sort=true)
+async fn latest_report(root~ : String = ".moonharness") -> String {
+  let entries = @fs.readdir(root, sort=true)
+  let mut latest : (String, Int64, Int32)? = None
   for name in entries.rev() {
-    let directory = ".moonharness/\{name}"
+    let directory = "\{root}/\{name}"
     let kind = Some(@fs.kind(directory, follow_symlink=false)) catch {
       _ => None
     }
@@ -45,10 +46,26 @@ async fn latest_report() -> String {
     let path = directory + "/report.json"
     if (Some(@fs.kind(path, follow_symlink=false)) catch { _ => None })
       is Some(Regular) {
-      return path
+      let timestamp = try {
+        let file = @fs.open(path, mode=ReadOnly)
+        defer file.close()
+        Some(file.mtime())
+      } catch {
+        _ => None
+      }
+      if timestamp is Some((seconds, nanos)) {
+        match latest {
+          Some((_, previous, fraction)) if previous > seconds ||
+            (previous == seconds && fraction >= nanos) => ()
+          _ => latest = Some((path, seconds, nanos))
+        }
+      }
     }
   }
-  fail("no completed run report")
+  match latest {
+    Some((path, _, _)) => path
+    None => fail("no completed run report")
+  }
 }
 
 ///|
@@ -65,12 +82,12 @@ async fn command(args : ArrayView[String]) -> Int32 {
     }
     ["validate", "--config", path] => {
       let config = read_config(path)
-      ignore(@harness.Graph::build(config.services))
+      ignore(config.validate())
       println("valid")
       0
     }
     ["plan", "--config", path] => {
-      let graph = @harness.Graph::build(read_config(path).services)
+      let graph = read_config(path).validate()
       let result : Json = {
         "layers": Json(graph.layers()),
         "startup_order": Json(graph.startup_order()),
