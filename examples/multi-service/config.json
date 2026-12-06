@@ -14,7 +14,8 @@
       "ready": {
         "kind": "http",
         "port": 0,
-        "verify_run_id": true
+        "verify_run_id": true,
+        "path": "/health"
       }
     },
     {

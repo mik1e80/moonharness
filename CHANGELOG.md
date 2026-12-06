@@ -6,7 +6,9 @@
 - Detect occupied readiness endpoints and support session-identified HTTP readiness with kernel-assigned ports.
 - Wake scheduling on readiness and process-exit events. Shut down independent services in parallel within each reverse dependency layer.
 - Share shutdown and log budgets across each run. Use stable process-group signaling on supported Linux kernels.
-- Publish individual execution, cleanup and log outcomes alongside the existing report fields.
+- Publish individual execution, cleanup and log outcomes alongside structured readiness diagnostics and dependency paths.
+- Run scenario lists, export JUnit, compare reports and prune completed runs explicitly.
+- Restrict inherited environment variables, redact literal log values and support custom readiness checks in embedded sessions.
 - Verify native integration and packaging with a pinned MoonBit toolchain on GitHub Actions.
 
 ## [0.1.0](https://github.com/mik1e80/moonharness/releases/tag/v0.1.0)
