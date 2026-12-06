@@ -138,7 +138,7 @@
                   },
                   "port": {
                     "type": "integer",
-                    "minimum": 1,
+                    "minimum": 0,
                     "maximum": 65535
                   },
                   "timeout_ms": {
@@ -152,12 +152,21 @@
                     "pattern": "^/(?!/)[!-\"$-~]*$",
                     "default": "/"
                   },
+                  "verify_run_id": {
+                    "type": "boolean",
+                    "default": false
+                  },
                   "status": {
                     "type": "integer",
                     "minimum": 100,
                     "maximum": 599,
                     "default": 200
                   }
+                },
+                "if": { "properties": { "port": { "const": 0 } } },
+                "then": {
+                  "required": ["verify_run_id"],
+                  "properties": { "verify_run_id": { "const": true } }
                 }
               }
             ]

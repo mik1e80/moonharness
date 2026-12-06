@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MoonHarness report.json version 1",
+  "type": "object",
+  "required": [
+    "version",
+    "run_id",
+    "success",
+    "events"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "success": {
+      "type": "boolean"
+    },
+    "execution_success": {
+      "type": "boolean"
+    },
+    "cleanup_success": {
+      "type": "boolean"
+    },
+    "failure": {
+      "type": "object",
+      "required": [
+        "phase",
+        "message",
+        "affected"
+      ],
+      "properties": {
+        "phase": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "service": {
+          "type": "string"
+        },
+        "exit_code": {
+          "type": "integer"
+        },
+        "affected": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "cleanup_errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "artifact_errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "scenario_exit_code": {
+      "type": "integer"
+    }
+  },
+  "$defs": {
+    "event": {
+      "type": "object",
+      "required": [
+        "sequence",
+        "timestamp_ms",
+        "event"
+      ],
+      "properties": {
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "timestamp_ms": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "event": {
+          "type": "string"
+        },
+        "service": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
