@@ -1,0 +1,496 @@
+----
+import {
+  "moonbitlang/async@0.22.1",
+  "moonbitlang/async@0.22.1/fs",
+  "moonbitlang/async@0.22.1/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+async fn command(program : String, args : Array[String]) -> String {
+  let (status, stdout, stderr) = @process.collect_output(program, args)
+  guard status == 0 else {
+    fail("\{program} (\{status}): \{@utf8.decode_lossy(stderr.binary())}")
+  }
+  @utf8.decode_lossy(stdout.binary())
+}
+
+///|
+async fn sha256(path : String) -> String {
+  guard @fs.kind(path, follow_symlink=false) is Regular else {
+    fail("not a regular file: \{path}")
+  }
+  let tokens = if @async.platform is Windows {
+    command("certutil", ["-hashfile", path, "SHA256"]).split("\n")
+  } else {
+    command("sha256sum", ["--", path]).split(" ")
+  }
+  for token in tokens {
+    let value = token.trim().to_owned().to_lower()
+    if value.length() == 64 &&
+      value
+      .to_array()
+      .all(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+      return value
+    }
+  }
+  fail("could not compute SHA-256 for \{path}")
+}
+
+///|
+async fn verify(root : String, manifest : Json) -> Unit {
+  guard manifest
+    is {
+      "schema": Number(1, ..),
+      "status": "reviewed",
+      "files": Object(files),
+      "components": Array(components),
+      ..
+    } else {
+    fail("missing or unreviewed license manifest")
+  }
+  for
+    required in [
+      "LICENSE", "licenses/moonbit-core/LICENSE", "licenses/moonbit-core/NOTICE",
+      "licenses/moonbit-async/LICENSE", "licenses/moonbit-native-runtime/LICENSE",
+      "licenses/moonbit-toolchain/CREDITS.md", "licenses/go/LICENSE", "licenses/musl/COPYRIGHT",
+      "licenses/gcc-runtime/COPYING3", "licenses/gcc-runtime/COPYING.RUNTIME",
+    ] {
+    guard files.contains(required) else {
+      fail("required license not in manifest: \{required}")
+    }
+  }
+  for file, hash in files {
+    guard (file == "LICENSE" || file.has_prefix("licenses/")) &&
+      !file.contains("..") &&
+      !file.contains("\\") &&
+      hash is String(expected) &&
+      sha256(root + "/" + file) == expected else {
+      fail("license checksum mismatch: \{file}")
+    }
+  }
+  let seen : Map[String, Unit] = Map([])
+  for component in components {
+    guard component
+      is {
+        "id": String(id),
+        "name": String(name),
+        "version": String(version),
+        "revision": String(revision),
+        "source_url": String(source),
+        "license": String(license),
+        "license_file": String(file),
+        "notice_file": String(notice),
+        "evidence": String(evidence),
+        "obligations": String(obligations),
+        "relationship": String(relationship),
+        "distribution": String(distribution),
+        ..
+      } &&
+      !seen.contains(id) &&
+      !name.is_empty() &&
+      !version.is_empty() &&
+      !revision.is_empty() &&
+      source.has_prefix("https://") &&
+      !license.is_empty() &&
+      !evidence.is_empty() &&
+      !obligations.is_empty() &&
+      !relationship.is_empty() &&
+      ((distribution == "external" && file.is_empty()) || files.contains(file)) &&
+      (notice.is_empty() || files.contains(notice)) else {
+      fail("invalid or unreviewed component: \{component.stringify()}")
+    }
+    seen[id] = ()
+  }
+  for
+    name in [
+      "core", "async", "native-runtime", "go", "v8", "fdlibm", "arm", "freebsd",
+      "musl", "simdutf", "gcc-runtime", "host-libraries", "setsid",
+    ] {
+    guard seen.contains(name) else {
+      fail("required attribution missing: \{name}")
+    }
+  }
+  let notice = @fs.read_file(root + "/NOTICE").text()
+  guard notice.has_suffix(
+      @fs.read_file(root + "/licenses/moonbit-core/NOTICE").text(),
+    ) &&
+    @fs.kind(root + "/THIRD_PARTY_NOTICES.md", follow_symlink=false) is Regular else {
+    fail("missing complete Core NOTICE or third-party index")
+  }
+  let declaration = @fs.read_file(root + "/moon.mod")
+    .text()
+    .replace_all(old="\r", new="")
+  guard declaration.split("import {").to_array() is [_, imports] &&
+    imports.trim().to_owned() == "\"moonbitlang/async@0.22.1\",\n}" else {
+    fail("module dependency list differs from audited Async 0.22.1")
+  }
+}
+
+///|
+async fn check_toolchain(toolchain : String) -> String {
+  let versions = command("moon", ["version", "--all"])
+  guard versions.contains("ccd306a") &&
+    versions.contains("v1.0.0-rc1+3c0520448") else {
+    fail("toolchain differs from the audited MoonBit snapshot")
+  }
+  let core = toolchain + "/lib/core/"
+  let core_mod = @fs.read_file(core + "moon.mod").text()
+  guard core_mod.contains("version = \"1.0.0-rc1+3c0520448\"") else {
+    fail("unexpected installed Core version")
+  }
+  for
+    (installed, bundled) in [
+      (core + "LICENSE", "licenses/moonbit-core/LICENSE"),
+      (core + "NOTICE", "licenses/moonbit-core/NOTICE"),
+      (toolchain + "/CREDITS.md", "licenses/moonbit-toolchain/CREDITS.md"),
+      (".mooncakes/moonbitlang/async/LICENSE", "licenses/moonbit-async/LICENSE"),
+    ] {
+    guard sha256(installed) == sha256(bundled) else {
+      fail("audited upstream file changed: \{installed}")
+    }
+  }
+  guard @fs.read_file(".mooncakes/moonbitlang/async/moon.mod")
+    .text()
+    .contains("version = \"0.22.1\"") else {
+    fail("unexpected resolved Async version")
+  }
+  versions
+}
+
+///|
+async fn ensure_directory(path : String) -> Unit {
+  @fs.mkdir(path, recursive=true) catch {
+    error => {
+      guard @fs.kind(path, follow_symlink=false) is Directory else {
+        raise error
+      }
+    }
+  }
+}
+
+///|
+async fn copy_file(from : String, to : String) -> Unit {
+  @fs.write_file(to, @fs.read_file(from))
+}
+
+///|
+async fn archive_entries(program : String, options : Array[String]) -> Unit {
+  for line in command(program, options).split("\n") {
+    let entry = line.trim().to_owned()
+    if entry.is_empty() {
+      continue
+    }
+    guard !entry.has_prefix("/") &&
+      !entry.contains("\\") &&
+      !entry.contains(":") &&
+      !entry.split("/").any(part => part == "..") else {
+      fail("unsafe release archive entry: \{entry}")
+    }
+  }
+}
+
+///|
+async fn pack(toolchain : String, manifest : Json, version : String) -> Unit {
+  let versions = check_toolchain(toolchain)
+  let root = @fs.realpath(".")
+  let revision = command("git", ["rev-parse", "HEAD"]).trim().to_owned()
+  guard command("git", ["status", "--porcelain"]).trim().is_empty() else {
+    fail("packaging requires a clean checkout")
+  }
+  if @env.get_env_var("GITHUB_REF_TYPE") == Some("tag") {
+    guard @env.get_env_var("GITHUB_REF_NAME") == Some("v" + version) else {
+      fail("tag does not match module version")
+    }
+  }
+  let exe = root +
+    "/_build/native/release/build/cmd/moonharness/moonharness.exe"
+  let elf = command("readelf", ["-h", exe])
+  guard elf.contains("ELF64") && elf.contains("X86-64") else {
+    fail("expected Linux x86-64 ELF")
+  }
+  let dynamic = command("readelf", ["-d", exe])
+  let allowed = [
+    "libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1", "libgcc_s.so.1",
+    "libstdc++.so.6", "libssl.so.3", "libcrypto.so.3",
+  ]
+  let linked = []
+  for line in dynamic.split("\n") {
+    if line.contains("(NEEDED)") {
+      guard line.split("[").to_array() is [_, bracket] &&
+        bracket.split("]").to_array() is [name, _] &&
+        allowed.contains(name.to_owned()) else {
+        fail("unreviewed dynamic link: \{line}")
+      }
+      linked.push(name.to_owned())
+    }
+    guard !line.contains("(RPATH)") && !line.contains("(RUNPATH)") else {
+      fail("unexpected ELF runtime search path")
+    }
+  }
+  guard linked.contains("libc.so.6") else {
+    fail("expected dynamically linked glibc")
+  }
+  let matches = command("nm", ["-a", exe])
+    .split("\n")
+    .filter(line => {
+      line.contains("eisel_lemire") ||
+      line.contains("pow10") ||
+      line.contains("simdutf")
+    })
+    .map(line => line.to_owned())
+    .collect()
+  let exe_hash = sha256(exe)
+  let build : Json = {
+    "version": Json(version),
+    "git_revision": Json(revision),
+    "moonbit": Json(versions),
+    "binary_sha256": Json(exe_hash),
+    "dynamic_libraries": Json(linked),
+    "symbol_matches": Json(matches),
+    "runtime_source_sha256": Json(sha256(toolchain + "/lib/runtime/runtime.c")),
+    "gcc": Json(
+      command(@env.get_env_var("MOON_CC").unwrap_or("gcc"), ["-dumpfullversion"]),
+    ),
+  }
+  let stage = @fs.tmpdir(prefix="moonharness-release-")
+  defer @fs.rmdir(stage, recursive=true)
+  let bundle = "moonharness-v\{version}-linux-x86_64"
+  let assembled = stage + "/" + bundle
+  @fs.mkdir(assembled + "/licenses", recursive=true)
+  guard manifest
+    is { "files": Object(files), "components": Array(components), .. } else {
+    fail("manifest lacks license inventory")
+  }
+  for
+    file in [
+      "LICENSE", "README.md", "NOTICE", "THIRD_PARTY_NOTICES.md", "moon.mod", "licenses/manifest.json",
+    ] {
+    copy_file(file, assembled + "/" + file)
+  }
+  for path in files.keys() {
+    if path == "LICENSE" {
+      continue
+    }
+    let dir = path.split("/").to_array()[1].to_owned()
+    ensure_directory(assembled + "/licenses/" + dir)
+    copy_file(path, assembled + "/" + path)
+  }
+  copy_file(exe, assembled + "/moonharness")
+  ignore(command("chmod", ["755", assembled + "/moonharness"]))
+  @fs.write_file(assembled + "/BUILD_INFO.json", build.stringify(indent=2))
+  @fs.write_file(
+    assembled + "/SBOM.spdx.json",
+    make_sbom(version, revision, exe_hash, components).stringify(indent=2),
+  )
+  ensure_directory(root + "/dist")
+  let artifact = root + "/dist/" + bundle + ".tar.gz"
+  ignore(command("tar", ["-czf", artifact, "-C", stage, bundle]))
+  let check = stage + "/check"
+  @fs.mkdir(check)
+  archive_entries("tar", ["-tzf", artifact])
+  ignore(command("tar", ["-xzf", artifact, "-C", check]))
+  let extracted = check + "/" + bundle
+  verify(extracted, manifest)
+  for path in ["BUILD_INFO.json", "SBOM.spdx.json", "licenses/manifest.json"] {
+    guard sha256(extracted + "/" + path) == sha256(assembled + "/" + path) else {
+      fail("archive changed \{path}")
+    }
+  }
+  guard sha256(extracted + "/moonharness") == exe_hash else {
+    fail("archive executable changed")
+  }
+  let source_name = "mik1e80-moonharness-\{version}.zip"
+  let source = root + "/_build/publish/" + source_name
+  archive_entries("unzip", ["-Z1", source])
+  let source_check = check + "/source"
+  @fs.mkdir(source_check)
+  ignore(command("unzip", ["-q", source, "-d", source_check]))
+  verify(source_check, manifest)
+  guard sha256(source_check + "/licenses/manifest.json") ==
+    sha256("licenses/manifest.json") else {
+    fail("source ZIP changed manifest")
+  }
+  copy_file(source, root + "/dist/" + source_name)
+  let checksums = "\{sha256(artifact)}  \{bundle}.tar.gz\n\{sha256(source)}  \{source_name}\n"
+  @fs.write_file(root + "/dist/SHA256SUMS", checksums)
+  println(checksums)
+}
+
+///|
+async fn make_sbom(
+  version : String,
+  revision : String,
+  binary : String,
+  components : Array[Json],
+) -> Json {
+  let packages : Array[Json] = [
+    {
+      "SPDXID": "SPDXRef-MoonHarness",
+      "name": "MoonHarness",
+      "versionInfo": Json(version),
+      "downloadLocation": "https://github.com/mik1e80/moonharness",
+      "filesAnalyzed": false,
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+    },
+  ]
+  let relationships : Array[Json] = [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-MoonHarness",
+    },
+    {
+      "spdxElementId": "SPDXRef-MoonHarness",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-Binary",
+    },
+  ]
+  for component in components {
+    guard component
+      is {
+        "id": String(id),
+        "name": String(name),
+        "version": String(v),
+        "source_url": String(source),
+        ..
+      } else {
+      fail("invalid SBOM component")
+    }
+    let spdx = "SPDXRef-" + id
+    packages.push({
+      "SPDXID": Json(spdx),
+      "name": Json(name),
+      "versionInfo": Json(v),
+      "downloadLocation": Json(source),
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+    })
+    relationships.push({
+      "spdxElementId": "SPDXRef-MoonHarness",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": Json(spdx),
+    })
+  }
+  {
+    "spdxVersion": "SPDX-2.3",
+    "dataLicense": "CC0-1.0",
+    "SPDXID": "SPDXRef-DOCUMENT",
+    "name": Json("MoonHarness " + version),
+    "documentNamespace": Json(
+      "https://github.com/mik1e80/moonharness/spdx/" + revision + "/" + binary,
+    ),
+    "creationInfo": {
+      "creators": ["Tool: MoonHarness release audit"],
+      "created": Json(
+        command("date", ["-u", "+%Y-%m-%dT%H:%M:%SZ"]).trim().to_owned(),
+      ),
+    },
+    "packages": Json(packages),
+    "relationships": Json(relationships),
+    "files": [
+      {
+        "SPDXID": "SPDXRef-Binary",
+        "fileName": "./moonharness",
+        "checksums": [{ "algorithm": "SHA256", "checksumValue": Json(binary) }],
+        "licenseConcluded": "NOASSERTION",
+        "copyrightText": "NOASSERTION",
+      },
+    ],
+  }
+}
+
+///|
+async fn must_reject(root : String, manifest : Json, label : String) -> Unit {
+  let rejected = try {
+    verify(root, manifest)
+    false
+  } catch {
+    _ => true
+  }
+  guard rejected else { fail("license gate passed invalid input: \{label}") }
+  println("PASS rejected \{label}")
+}
+
+///|
+async fn self_test(manifest : Json) -> Unit {
+  guard manifest is { "files": Object(files), .. } else {
+    fail("invalid inventory")
+  }
+  let root = @fs.tmpdir(prefix="moonharness-license-test-")
+  defer @fs.rmdir(root, recursive=true)
+  for path in files.keys() {
+    if path.has_prefix("licenses/") {
+      let name = path.split("/").to_array()[1].to_owned()
+      ensure_directory(root + "/licenses/" + name)
+    }
+    copy_file(path, root + "/" + path)
+  }
+  for path in ["moon.mod", "NOTICE", "THIRD_PARTY_NOTICES.md"] {
+    copy_file(path, root + "/" + path)
+  }
+  verify(root, manifest)
+  for
+    path in [
+      "LICENSE", "licenses/go/LICENSE", "licenses/moonbit-core/NOTICE", "THIRD_PARTY_NOTICES.md",
+    ] {
+    @fs.remove(root + "/" + path)
+    must_reject(root, manifest, "missing " + path)
+    copy_file(path, root + "/" + path)
+  }
+  for path in ["licenses/go/LICENSE", "licenses/moonbit-core/NOTICE", "NOTICE"] {
+    @fs.write_file(root + "/" + path, "truncated notice")
+    must_reject(root, manifest, "changed " + path)
+    copy_file(path, root + "/" + path)
+  }
+  let declaration = @fs.read_file("moon.mod").text()
+  @fs.write_file(
+    root + "/moon.mod",
+    declaration.replace_all(old="0.22.1", new="0.22.2"),
+  )
+  must_reject(root, manifest, "changed dependency version")
+  @fs.write_file(
+    root + "/moon.mod",
+    declaration + "\nimport {\"unaudited/replacement@0.1.0\"}",
+  )
+  must_reject(root, manifest, "new dependency")
+  copy_file("moon.mod", root + "/moon.mod")
+  verify(root, manifest)
+  println("PASS complete distribution inputs")
+}
+
+///|
+async fn main {
+  let manifest = @json.parse(@fs.read_file("licenses/manifest.json").text())
+  match @env.args()[1:] {
+    ["verify"] => {
+      verify(".", manifest)
+      println("PASS upstream license checksums and dependency inventory")
+    }
+    ["self-test"] => self_test(manifest)
+    ["toolchain", location] => {
+      verify(".", manifest)
+      println(check_toolchain(location))
+    }
+    ["pack", location, version] => {
+      verify(".", manifest)
+      let declared = @fs.read_file("moon.mod").text()
+      guard declared
+        .split("\n")
+        .any(line => line.trim() == "version = \"\{version}\"") &&
+        version.split(".").count() == 3 &&
+        version.to_array().all(c => c == '.' || (c >= '0' && c <= '9')) else {
+        fail("candidate version does not match the manifest")
+      }
+      pack(location, manifest, version)
+    }
+    _ => fail("expected verify, toolchain DIRECTORY, or pack DIRECTORY VERSION")
+  }
+}

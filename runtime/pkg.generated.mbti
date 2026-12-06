@@ -3,6 +3,7 @@ package "mik1e80/moonharness/runtime"
 
 import {
   "mik1e80/moonharness",
+  "moonbitlang/core/json",
 }
 
 // Values
@@ -18,8 +19,8 @@ pub(all) struct Event {
   service : String?
   detail : String?
 }
-pub fn Event::to_json(Self) -> Json
-pub impl ToJson for Event
+pub fn Event::to_json(Self) -> @json.Json
+pub impl @json.ToJson for Event
 
 pub(all) struct Failure {
   phase : String
@@ -28,8 +29,8 @@ pub(all) struct Failure {
   exit_code : Int32?
   affected : Array[String]
 }
-pub fn Failure::to_json(Self) -> Json
-pub impl ToJson for Failure
+pub fn Failure::to_json(Self) -> @json.Json
+pub impl @json.ToJson for Failure
 
 pub(all) struct RunReport {
   version : Int32
@@ -39,8 +40,8 @@ pub(all) struct RunReport {
   events : Array[Event]
   scenario_exit_code : Int32?
 }
-pub fn RunReport::to_json(Self) -> Json
-pub impl ToJson for RunReport
+pub fn RunReport::to_json(Self) -> @json.Json
+pub impl @json.ToJson for RunReport
 
 // Type aliases
 

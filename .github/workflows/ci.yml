@@ -8,13 +8,13 @@ permissions:
 
 jobs:
   native:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install MoonBit
         run: |
-          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- 1.0.0-rc1+3c0520448
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - name: Check and build
         run: |
@@ -35,24 +35,9 @@ jobs:
         run: moon run --target native tests/reliability -- --check-proc
       - name: Verify CLI startup plan
         run: moon run --target native cmd/moonharness -- plan --config examples/multi-service/config.json
-      - name: Build and package the Linux release candidate
-        if: github.event_name == 'push'
-        run: |
-          moon build --target native --release cmd/moonharness
-          moon package
-      - name: Archive the Linux release candidate
-        if: github.event_name == 'push'
-        uses: actions/upload-artifact@v4
-        with:
-          name: moonharness-linux-x86_64-candidate
-          path: |
-            _build/native/release/build/cmd/moonharness/moonharness.exe
-            _build/publish/mik1e80-moonharness-0.1.0.zip
-            LICENSE
-          if-no-files-found: error
       - name: Archive integration reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: integration-reports
           path: |
