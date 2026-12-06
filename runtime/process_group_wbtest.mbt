@@ -27,6 +27,9 @@ async test "Linux pidfd still addresses the process group after leader exit" {
     assert_eq(status, 23)
     if handle >= 0 {
       assert_eq(signalled, 0)
+      println("PASS pidfd signalled a group after collecting its leader")
+    } else {
+      println("SKIP pidfd group signalling is unavailable on this kernel")
     }
   })
 }

@@ -50,7 +50,7 @@ jobs:
       - name: Verify Linux group cleanup and shutdown budget
         if: runner.os == 'Linux'
         run: |
-          moon test --target native --package mik1e80/moonharness/runtime --file process_group_wbtest.mbt
+          moon test --verbose --target native --package mik1e80/moonharness/runtime --file process_group_wbtest.mbt
           moon run --target native tests/process_group
       - name: Check artifact write errors
         run: moon test --target native --package mik1e80/moonharness/runtime --file artifacts_wbtest.mbt

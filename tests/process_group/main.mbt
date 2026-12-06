@@ -168,27 +168,28 @@ async fn check_shared_grace(cli : String, root : String) -> Unit {
   guard report is { "success": true, "events": Array(events), .. } else {
     fail(report.stringify())
   }
-  let elapsed = events.filter_map(fn(event) {
-    match event {
-      {
+  let timestamps = []
+  for event in events {
+    if event
+      is {
         "event": "stopping"
         | "stopped",
         "service": String(_),
-        "timestamp_ms": Number(ms, ..),
+        "timestamp_ms": String(ms),
         ..
-      } => Some(ms)
-      _ => None
+      } {
+      timestamps.push(@string.parse_int64(ms))
     }
-  })
-  guard elapsed is [first, .., last] else {
-    fail("missing shutdown timestamps")
   }
-  assert_eq(elapsed.length(), 8)
-  assert_true(last - first < 2300.0)
+  assert_eq(timestamps.length(), 8)
+  let elapsed = timestamps[7] - timestamps[0]
+  assert_true(elapsed >= 0L && elapsed < 2300L)
   for index in 0..<4 {
     assert_missing(@fs.read_file(case_dir + "/worker-\{index}.pid").text())
   }
-  println("PASS four TERM-resistant workers share one shutdown grace period")
+  println(
+    "PASS four TERM-resistant workers shared one shutdown grace period (\{elapsed} ms)",
+  )
 }
 
 ///|
