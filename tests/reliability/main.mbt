@@ -120,11 +120,22 @@ async fn main {
   @fs.mkdir(root, recursive=true)
   defer @fs.rmdir(root, recursive=true)
   let check_proc = @env.args().contains("--check-proc")
-  @async.with_timeout(120000, async fn() {
+  let stress = @env.args().contains("--stress")
+  let rounds = if stress { 1000 } else { 100 }
+  @async.with_timeout(180000, async fn() {
     verify_cli_boundaries(root)
-    for round in 0..<100 {
+    for round in 0..<rounds {
       verify_run(root, round, check_proc)
     }
+    println("PASS consecutive start/cleanup/publication rounds: \{rounds}")
+    if stress {
+      for _ in 0..<50 {
+        @async.with_task_group(async fn(group) {
+          group.spawn_bg(() => verify_run(root, 2, check_proc))
+          verify_run(root, 2, check_proc)
+        })
+      }
+      println("PASS 50 pairs of concurrent sessions")
+    }
   })
-  println("PASS 100 consecutive start/cleanup/publication rounds")
 }

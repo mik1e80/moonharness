@@ -103,7 +103,9 @@ async fn verify_cases() -> Unit {
     early.events
     .iter()
     .any(fn(event) {
-      event.event == "service_blocked" && event.service == Some("api")
+      event.event == "service_blocked" &&
+      event.service == Some("api") &&
+      event.detail == Some("auth -> api")
     }),
   )
   assert_reaped(config, early)
@@ -137,6 +139,21 @@ async fn verify_cases() -> Unit {
   }
   assert_eq(cause.phase, "readiness")
   assert_eq(cause.service, Some("storage"))
+  assert_true(
+    slow.to_json()
+    is {
+      "readiness_diagnostics": [
+        {
+          "service": "storage",
+          "code": "readiness_timeout",
+          "attempts": Number(attempts, ..),
+          ..
+        },
+      ],
+      ..
+    } &&
+    attempts > 0.0,
+  )
   assert_reaped(config, slow)
   println("PASS probe timeout rolls back started services")
 

@@ -18,9 +18,10 @@
         "fail"
       ],
       "ready": {
-        "kind": "tcp",
+        "kind": "http",
         "host": "127.0.0.1",
-        "port": 18081,
+        "port": 0,
+        "verify_run_id": true,
         "timeout_ms": 2000
       }
     },

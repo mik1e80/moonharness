@@ -9,11 +9,12 @@
       "program": "_build/native/debug/build/examples/fixture/fixture.exe",
       "args": [
         "auth",
-        "18081"
+        "0"
       ],
       "ready": {
-        "kind": "tcp",
-        "port": 18081
+        "kind": "http",
+        "port": 0,
+        "verify_run_id": true
       }
     },
     {
@@ -21,11 +22,12 @@
       "program": "_build/native/debug/build/examples/fixture/fixture.exe",
       "args": [
         "storage",
-        "18082"
+        "0"
       ],
       "ready": {
         "kind": "http",
-        "port": 18082,
+        "port": 0,
+        "verify_run_id": true,
         "path": "/health"
       }
     },
@@ -34,7 +36,7 @@
       "program": "_build/native/debug/build/examples/fixture/fixture.exe",
       "args": [
         "api",
-        "18080"
+        "0"
       ],
       "depends_on": [
         "auth",
@@ -42,7 +44,8 @@
       ],
       "ready": {
         "kind": "http",
-        "port": 18080,
+        "port": 0,
+        "verify_run_id": true,
         "path": "/health"
       }
     }
