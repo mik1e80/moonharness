@@ -7,7 +7,7 @@ The v0.1.0 release covers strict local configuration, stable DAG scheduling, TCP
 ## Follow-up
 
 - Broaden platform validation and assess additional process-tree containment mechanisms.
-- Evaluate a plug-in API for custom probes when a concrete protocol requires one. The configuration format remains at version 1.
+- The configuration format remains at version 1. Embedded applications can supply custom readiness callbacks without changing the serialized configuration.
 
 See the [release record](RELEASE.md) for downloads and verification.
 

@@ -114,13 +114,19 @@ async fn probe_once(probe : @harness.Probe, run_id : String) -> ProbeIssue? {
 }
 
 ///|
+/// A trusted readiness callback receives the current run ID. It returns once\n/// ready and raises to request a retry until the readiness deadline expires.
+pub type ReadinessCheck = async (String) -> Unit
+
+///|
 async fn wait_ready(
   probe : @harness.Probe,
   run_id : String,
   port_file? : String,
+  check? : ReadinessCheck,
 ) -> Result[Unit, ReadinessFailure] {
   let timeout = match probe {
-    Alive => return Ok(())
+    Alive if check is None => return Ok(())
+    Alive => 10000
     Tcp(_, _, timeout)
     | Http(_, _, _, _, timeout)
     | HttpSession(_, _, _, _, timeout) => timeout
@@ -132,6 +138,10 @@ async fn wait_ready(
     for ;; {
       attempts += 1
       let result = @async.with_timeout_opt(500, async fn() {
+        if check is Some(callback) {
+          callback(run_id)
+          return None
+        }
         let endpoint : @harness.Probe = match probe {
           HttpSession(host, 0, route, status, timeout) => {
             guard port_file is Some(path) else {

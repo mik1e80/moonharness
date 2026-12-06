@@ -56,6 +56,21 @@ test "report retains the execution failure alongside cleanup and artifact errors
 }
 
 ///|
+async test "embedded readiness callbacks retry with the current run ID" {
+  let attempts = Ref(0)
+  let check : ReadinessCheck = async fn(run_id) {
+    @async.pause()
+    assert_eq(run_id, "callback-session")
+    attempts.val += 1
+    if attempts.val == 1 {
+      fail("fixture not ready yet")
+    }
+  }
+  assert_true(wait_ready(Alive, "callback-session", check~) is Ok(_))
+  assert_eq(attempts.val, 2)
+}
+
+///|
 async test "HTTP readiness can require the current run ID" {
   let key = @http.CaseInsensitiveString("x-moonharness-run-id")
   let server = @http.Server(

@@ -11,6 +11,8 @@ priv struct Session {
   inherited : Map[String, String]?
   service_environment : Map[String, Map[String, String]]
   log_secrets : Array[Bytes]
+  readiness_checks : Map[String, ReadinessCheck]
+  service_spawn_timeouts_ms : Map[String, Int32]
   events : Array[Event]
   children : Array[Child?]
   resources : Array[() -> Unit]
@@ -101,7 +103,9 @@ async fn Session::startup(
     for i in schedule.dispatch() {
       let service = self.config.services[i]
       let budget = (deadline - @async.now()).max(1L).to_int()
-      if occupied_endpoint(service.ready, budget) is Some(endpoint) {
+      let check = self.readiness_checks.get(service.name)
+      if check is None &&
+        occupied_endpoint(service.ready, budget) is Some(endpoint) {
         return Some(
           service_failure(
             self.graph,
@@ -123,7 +127,10 @@ async fn Session::startup(
       let prefix = "\{self.directory}/service-\{service.name}"
       let port_file = "\{self.fixture_directory}/\{service.name}.port"
       record(self.events, "service_starting", service=service.name)
-      let child = @async.with_timeout_opt(left, () => {
+      let spawn_budget = left.min(
+        self.service_spawn_timeouts_ms.get(service.name).unwrap_or(left),
+      )
+      let child = @async.with_timeout_opt(spawn_budget, () => {
         start_child(
           group,
           service.program,
@@ -175,7 +182,7 @@ async fn Session::startup(
         group.spawn(
           async fn() {
             defer ignore(self.changes.try_put(()))
-            wait_ready(service.ready, self.run_id, port_file~)
+            wait_ready(service.ready, self.run_id, port_file~, check?)
           },
           no_wait=true,
         ),
@@ -417,6 +424,8 @@ pub async fn run(
   env_allowlist? : Array[String],
   service_environment~ : Map[String, Map[String, String]] = Map([]),
   redact_logs~ : Array[String] = [],
+  readiness_checks~ : Map[String, ReadinessCheck] = Map([]),
+  service_spawn_timeouts_ms~ : Map[String, Int32] = Map([]),
 ) -> (RunReport, String) {
   let config = {
     ..config,
@@ -433,6 +442,20 @@ pub async fn run(
   let inherited = env_allowlist.map(names => inherited_environment(names))
   let service_environment = checked_environment(graph, service_environment)
   let log_secrets = prepare_redaction(redact_logs)
+  let readiness_checks = readiness_checks.copy()
+  for name in readiness_checks.keys() {
+    guard graph.dependencies(name) is Some(_) else {
+      fail("readiness check for unknown service '\{name}'")
+    }
+  }
+  let service_spawn_timeouts_ms = service_spawn_timeouts_ms.copy()
+  for name, timeout in service_spawn_timeouts_ms {
+    guard graph.dependencies(name) is Some(_) &&
+      timeout >= 1 &&
+      timeout <= 600000 else {
+      fail("invalid spawn deadline for service '\{name}'")
+    }
+  }
   if reap_orphans {
     enable_orphan_reaping()
   }
@@ -478,6 +501,8 @@ pub async fn run(
     inherited,
     service_environment,
     log_secrets,
+    readiness_checks,
+    service_spawn_timeouts_ms,
     scenario: None,
     scenario_exit: None,
   }

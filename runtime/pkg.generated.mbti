@@ -7,7 +7,7 @@ import {
 }
 
 // Values
-pub async fn run(@moonharness.Config, Array[String], output_root? : String, reap_orphans? : Bool, env_allowlist? : Array[String], service_environment? : Map[String, Map[String, String]], redact_logs? : Array[String]) -> (RunReport, String)
+pub async fn run(@moonharness.Config, Array[String], output_root? : String, reap_orphans? : Bool, env_allowlist? : Array[String], service_environment? : Map[String, Map[String, String]], redact_logs? : Array[String], readiness_checks? : Map[String, async (String) -> Unit], service_spawn_timeouts_ms? : Map[String, Int32]) -> (RunReport, String)
 
 // Errors
 
@@ -44,5 +44,6 @@ pub fn RunReport::to_json(Self) -> @json.Json
 pub impl @json.ToJson for RunReport
 
 // Type aliases
+pub type ReadinessCheck = async (String) -> Unit
 
 // Traits
