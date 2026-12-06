@@ -181,6 +181,10 @@ async fn copy_file(from : String, to : String) -> Unit {
 async fn archive_entries(program : String, options : Array[String]) -> Unit {
   for line in command(program, options).split("\n") {
     let entry = line.trim().to_owned()
+    if program == "unzip" &&
+      [".exe", ".dll", ".so", ".a", ".o"].any(suffix => entry.has_suffix(suffix)) {
+      fail("compiled file in source ZIP: \{entry}")
+    }
     if entry.is_empty() {
       continue
     }
@@ -198,8 +202,9 @@ async fn pack(toolchain : String, manifest : Json, version : String) -> Unit {
   let versions = check_toolchain(toolchain)
   let root = @fs.realpath(".")
   let revision = command("git", ["rev-parse", "HEAD"]).trim().to_owned()
-  guard command("git", ["status", "--porcelain"]).trim().is_empty() else {
-    fail("packaging requires a clean checkout")
+  let dirty = command("git", ["status", "--porcelain"]).trim()
+  guard dirty.is_empty() else {
+    fail("packaging requires a clean checkout: \{dirty}")
   }
   if @env.get_env_var("GITHUB_REF_TYPE") == Some("tag") {
     guard @env.get_env_var("GITHUB_REF_NAME") == Some("v" + version) else {
@@ -250,6 +255,7 @@ async fn pack(toolchain : String, manifest : Json, version : String) -> Unit {
     "moonbit": Json(versions),
     "binary_sha256": Json(exe_hash),
     "dynamic_libraries": Json(linked),
+    "elf_dynamic_section": Json(dynamic),
     "symbol_matches": Json(matches),
     "runtime_source_sha256": Json(sha256(toolchain + "/lib/runtime/runtime.c")),
     "gcc": Json(
@@ -317,6 +323,7 @@ async fn pack(toolchain : String, manifest : Json, version : String) -> Unit {
   copy_file(source, root + "/dist/" + source_name)
   let checksums = "\{sha256(artifact)}  \{bundle}.tar.gz\n\{sha256(source)}  \{source_name}\n"
   @fs.write_file(root + "/dist/SHA256SUMS", checksums)
+  println(build.stringify(indent=2))
   println(checksums)
 }
 
@@ -363,6 +370,18 @@ async fn make_sbom(
       fail("invalid SBOM component")
     }
     let spdx = "SPDXRef-" + id
+    guard component
+      is { "license": String(license), "license_file": String(original), .. } else {
+      fail("missing license evidence in SBOM input")
+    }
+    let standard = if [
+        "Apache-2.0", "Apache-2.0 AND MIT", "MIT", "BSD-3-Clause", "BSD-2-Clause",
+        "GPL-2.0-or-later", "GPL-3.0-or-later WITH GCC-exception-3.1",
+      ].contains(license) {
+      license
+    } else {
+      "NOASSERTION"
+    }
     packages.push({
       "SPDXID": Json(spdx),
       "name": Json(name),
@@ -370,7 +389,8 @@ async fn make_sbom(
       "downloadLocation": Json(source),
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
-      "licenseDeclared": "NOASSERTION",
+      "licenseDeclared": Json(standard),
+      "licenseComments": Json("Inventory: \{license}; original: \{original}"),
       "copyrightText": "NOASSERTION",
     })
     relationships.push({
