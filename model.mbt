@@ -13,6 +13,7 @@ pub(all) enum Probe {
   Alive
   Tcp(String, Int32, Int32)
   Http(String, Int32, String, Int32, Int32)
+  HttpSession(String, Int32, String, Int32, Int32)
 }
 
 ///|

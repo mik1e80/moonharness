@@ -17,6 +17,7 @@ pub(all) struct Config {
   limits : Limits
   services : Array[Service]
 }
+pub fn Config::validate(Self) -> Graph raise ConfigError
 
 pub struct Graph {
   nodes : Array[String]
@@ -45,6 +46,7 @@ pub(all) enum Probe {
   Alive
   Tcp(String, Int32, Int32)
   Http(String, Int32, String, Int32, Int32)
+  HttpSession(String, Int32, String, Int32, Int32)
 }
 
 pub struct Schedule {

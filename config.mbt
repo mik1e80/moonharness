@@ -89,14 +89,21 @@ fn strings(
 fn readiness(value : Json?, path : String) -> Probe raise ConfigError {
   guard value is Some(value) else { return Alive }
   let object = fields(value, path, [
-    "kind", "host", "port", "path", "status", "timeout_ms",
+    "kind", "host", "port", "path", "status", "timeout_ms", "verify_run_id",
   ])
   let kind = string_field(object, "kind", path)
   let host = string_field(object, "host", path, default="127.0.0.1")
   guard host == "127.0.0.1" || host == "::1" else {
     raise invalid("\{path}.host", "expected a numeric loopback address")
   }
-  let port = integer_field(object, "port", path, 1, 65535)
+  let port = integer_field(object, "port", path, 0, 65535)
+  guard port > 0 ||
+    (kind == "http" && object.get("verify_run_id") is Some(True)) else {
+    raise invalid(
+      path + ".port",
+      "port 0 requires HTTP with verify_run_id enabled",
+    )
+  }
   let timeout = integer_field(
     object,
     "timeout_ms",
@@ -106,8 +113,9 @@ fn readiness(value : Json?, path : String) -> Probe raise ConfigError {
     default=10000,
   )
   match kind {
-    "tcp" if !object.contains("path") && !object.contains("status") =>
-      Tcp(host, port, timeout)
+    "tcp" if !object.contains("path") &&
+      !object.contains("status") &&
+      !object.contains("verify_run_id") => Tcp(host, port, timeout)
     "http" => {
       let route = string_field(object, "path", path, default="/")
       guard route.has_prefix("/") &&
@@ -115,13 +123,12 @@ fn readiness(value : Json?, path : String) -> Probe raise ConfigError {
         route.to_array().all(fn(c) { c > ' ' && c <= '~' && c != '#' }) else {
         raise invalid("\{path}.path", "expected an ASCII origin-form HTTP path")
       }
-      Http(
-        host,
-        port,
-        route,
-        integer_field(object, "status", path, 100, 599, default=200),
-        timeout,
-      )
+      let status = integer_field(object, "status", path, 100, 599, default=200)
+      match object.get("verify_run_id") {
+        None | Some(False) => Http(host, port, route, status, timeout)
+        Some(True) => HttpSession(host, port, route, status, timeout)
+        _ => raise invalid(path + ".verify_run_id", "expected boolean")
+      }
     }
     _ =>
       raise invalid("\{path}.kind", "expected tcp or http with matching fields")
@@ -212,5 +219,7 @@ pub fn parse_config(input : String) -> Config raise ConfigError {
       ready: readiness(object.get("ready"), "\{path}.ready"),
     }
   })
-  { limits, services, }
+  let config : Config = { limits, services, }
+  validate_values(config)
+  config
 }
