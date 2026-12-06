@@ -9,6 +9,11 @@ test "dependency layers, teardown order and transitive impact" {
   assert_eq(graph.layers(), [["auth", "db"], ["api"], ["gateway"]])
   assert_eq(graph.shutdown_order(), ["gateway", "api", "db", "auth"])
   assert_eq(graph.affected("db").unwrap(), ["api", "gateway"])
+  assert_eq(
+    graph.dependency_path("db", "gateway"),
+    Some(["db", "api", "gateway"]),
+  )
+  assert_eq(graph.dependency_path("gateway", "db"), None)
 }
 
 ///|

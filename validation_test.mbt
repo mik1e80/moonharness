@@ -33,6 +33,23 @@ test "services cannot share a fixed readiness endpoint" {
 }
 
 ///|
+test "invalid service names and paths are rejected across generated inputs" {
+  let prefix = "{\"version\":1,\"services\":[{\"program\":\"fixture\",\"name\":"
+  for i in 0..<16 {
+    for bad in ["../escape-\{i}", "name/\{i}", "BAD-\{i}", "name\\\{i}"] {
+      let input = prefix + Json(bad).stringify() + "}]}"
+      let rejected = try {
+        ignore(@moonharness.parse_config(input))
+        false
+      } catch {
+        error => error.to_string().contains("$.services[0].name")
+      }
+      assert_true(rejected)
+    }
+  }
+}
+
+///|
 test "dynamic readiness requires an HTTP run identity" {
   let prefix =
     #|{"version":1,"services":[{"name":"api","program":"api","ready":

@@ -30,6 +30,7 @@ pub struct Graph {
 pub fn Graph::affected(Self, String) -> Array[String]?
 pub fn Graph::build(Array[Service]) -> Self raise ConfigError
 pub fn Graph::dependencies(Self, String) -> Array[String]?
+pub fn Graph::dependency_path(Self, String, String) -> Array[String]?
 pub fn Graph::layers(Self) -> Array[Array[String]]
 pub fn Graph::schedule(Self, Int32) -> Schedule
 pub fn Graph::shutdown_order(Self) -> Array[String]
