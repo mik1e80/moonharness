@@ -34,7 +34,46 @@ async fn occupied_endpoint(probe : @harness.Probe, budget : Int32) -> String? {
 }
 
 ///|
-async fn probe_once(probe : @harness.Probe, run_id : String) -> String? {
+priv struct ProbeIssue {
+  kind : String
+  message : String
+  status : Int32?
+}
+
+///|
+priv struct ReadinessFailure {
+  attempts : Int32
+  last : ProbeIssue
+}
+
+///|
+fn probe_issue(kind : String, message : String, status? : Int32) -> ProbeIssue {
+  { kind, message, status, }
+}
+
+///|
+fn ReadinessFailure::message(self : ReadinessFailure) -> String {
+  "readiness deadline exceeded after \{self.attempts} attempt(s); last result: \{self.last.message}"
+}
+
+///|
+fn ReadinessFailure::diagnostic(
+  self : ReadinessFailure,
+  service : String,
+) -> Json {
+  let fields = Map([
+    ("service", Json(service)),
+    ("code", Json("readiness_timeout")),
+    ("attempts", Json(self.attempts)),
+    ("last_code", Json(self.last.kind)),
+    ("last_error", Json(self.last.message)),
+  ])
+  json_optional(fields, "last_http_status", self.last.status)
+  Json::object(fields)
+}
+
+///|
+async fn probe_once(probe : @harness.Probe, run_id : String) -> ProbeIssue? {
   match probe {
     Alive => None
     Tcp(host, port, _) => {
@@ -48,13 +87,25 @@ async fn probe_once(probe : @harness.Probe, run_id : String) -> String? {
       )
       client.close()
       if response.code != status {
-        Some("HTTP status \{response.code}, expected \{status}")
+        Some(
+          probe_issue(
+            "unexpected_http_status",
+            "HTTP status \{response.code}, expected \{status}",
+            status=response.code,
+          ),
+        )
       } else if probe is HttpSession(_, _, _, _, _) &&
         response.headers.get(
           @http.CaseInsensitiveString("X-MoonHarness-Run-Id"),
         ) !=
         Some(run_id) {
-        Some("HTTP readiness response did not match the run ID")
+        Some(
+          probe_issue(
+            "run_identity_mismatch",
+            "HTTP readiness response did not match the run ID",
+            status=response.code,
+          ),
+        )
       } else {
         None
       }
@@ -67,7 +118,7 @@ async fn wait_ready(
   probe : @harness.Probe,
   run_id : String,
   port_file? : String,
-) -> Result[Unit, String] {
+) -> Result[Unit, ReadinessFailure] {
   let timeout = match probe {
     Alive => return Ok(())
     Tcp(_, _, timeout)
@@ -75,7 +126,8 @@ async fn wait_ready(
     | HttpSession(_, _, _, _, timeout) => timeout
   }
   let mut attempts = 0
-  let mut last = "probe did not finish"
+  let mut last = probe_issue("attempt_timeout", "probe did not finish")
+  let mut last_status : Int32? = None
   let done = @async.with_timeout_opt(timeout, async fn() {
     for ;; {
       attempts += 1
@@ -91,12 +143,23 @@ async fn wait_ready(
         }
         probe_once(endpoint, run_id)
       }) catch {
-        error => Some(Some("\{error}"))
+        @os_error.OSError(_, ..) as error if error.is_ECONNREFUSED() =>
+          Some(Some(probe_issue("connection_refused", "\{error}")))
+        @http.BadRequest
+        | @http.HttpVersionNotSupported(_)
+        | @http.NotImplemented as error =>
+          Some(Some(probe_issue("invalid_http_response", "\{error}")))
+        error => Some(Some(probe_issue("probe_error", "\{error}")))
       }
       match result {
         Some(None) => break
-        Some(Some(reason)) => last = reason
-        None => last = "probe attempt timed out"
+        Some(Some(issue)) => {
+          last = issue
+          if issue.status is Some(_) {
+            last_status = issue.status
+          }
+        }
+        None => last = probe_issue("attempt_timeout", "probe attempt timed out")
       }
       @async.sleep(25)
     }
@@ -104,8 +167,6 @@ async fn wait_ready(
   if done is Some(_) {
     Ok(())
   } else {
-    Err(
-      "readiness deadline exceeded after \{attempts} attempt(s); last result: \{last}",
-    )
+    Err({ attempts, last: { ..last, status: last_status, }, })
   }
 }

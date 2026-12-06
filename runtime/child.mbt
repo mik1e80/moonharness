@@ -21,11 +21,28 @@ async fn capture(
   input : @process.ReadFromProcess,
   output : @fs.File,
   limit~ : Int32 = LogLimit,
+  secrets~ : Array[Bytes] = [],
 ) -> String {
   let mut kept = 0
   let mut truncated = false
   let mut write_failed = false
-  while input.read_some(max_len=8192) is Some(chunk) {
+  let filter = {
+    secrets,
+    pending: b"",
+    lookahead: secrets.get(0).map(value => value.length()).unwrap_or(1),
+  }
+  for ;; {
+    let incoming = input.read_some(max_len=8192)
+    if write_failed || truncated {
+      if incoming is None {
+        break
+      }
+      continue
+    }
+    let chunk = filter.redact(
+      incoming.unwrap_or(b"")[:],
+      at_eof=incoming is None,
+    )
     let size = (limit - kept).min(chunk.length())
     if size > 0 && !write_failed {
       let written = try {
@@ -42,6 +59,9 @@ async fn capture(
     }
     if size < chunk.length() {
       truncated = true
+    }
+    if incoming is None {
+      break
     }
   }
   if write_failed {
@@ -67,6 +87,9 @@ async fn start_child(
   fixture_directory : String,
   run_id : String,
   port_file? : String,
+  inherited~ : Map[String, String]?,
+  log_secrets~ : Array[Bytes],
+  overrides~ : Map[String, String] = Map([]),
   before_spawn~ : () -> Unit raise,
 ) -> Child {
   let (stdout, stdout_target) = @process.read_from_process()
@@ -94,10 +117,15 @@ async fn start_child(
     Some(path) => Some(@fs.realpath(path)[:])
   }
   let (program, args) = launch_command(program, args)
-  let extra_env = Map([
-    ("MOONHARNESS_FIXTURE_DIR", fixture_directory),
-    ("MOONHARNESS_RUN_ID", run_id),
-  ])
+  let extra_env = match inherited {
+    Some(values) => values.copy()
+    None => Map([])
+  }
+  for key, value in overrides {
+    extra_env[key] = value
+  }
+  extra_env["MOONHARNESS_FIXTURE_DIR"] = fixture_directory
+  extra_env["MOONHARNESS_RUN_ID"] = run_id
   if port_file is Some(path) {
     extra_env["MOONHARNESS_READY_PORT_FILE"] = path
   }
@@ -109,6 +137,7 @@ async fn start_child(
       args,
       cwd?=working,
       extra_env~,
+      inherit_env=inherited is None,
       stdout=stdout_target,
       stderr=stderr_target,
       cancel_handler=pid => {
@@ -128,12 +157,16 @@ async fn start_child(
     }
     let drains = [
       group.spawn(
-        async fn() { capture(stdout, output, limit=log_limit) },
+        async fn() {
+          capture(stdout, output, limit=log_limit, secrets=log_secrets)
+        },
         no_wait=true,
         allow_failure=true,
       ),
       group.spawn(
-        async fn() { capture(stderr, errors, limit=log_limit) },
+        async fn() {
+          capture(stderr, errors, limit=log_limit, secrets=log_secrets)
+        },
         no_wait=true,
         allow_failure=true,
       ),

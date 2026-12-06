@@ -140,6 +140,16 @@ pub impl ToJson for RunReport with fn to_json(self) {
   fields["cleanup_success"] = Json(cleanup_errors.is_empty())
   fields["cleanup_errors"] = Json(cleanup_errors)
   fields["artifact_errors"] = Json(artifact_errors)
+  let readiness = self.events.filter_map(event => {
+    if event.event == "readiness_failed" && event.detail is Some(detail) {
+      Some(@json.parse(detail)) catch {
+        _ => None
+      }
+    } else {
+      None
+    }
+  })
+  fields["readiness_diagnostics"] = Json(readiness)
   json_optional(fields, "failure", self.failure)
   json_optional(fields, "scenario_exit_code", self.scenario_exit_code)
   Json::object(fields)

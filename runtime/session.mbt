@@ -7,12 +7,28 @@ priv struct Session {
   run_id : String
   shutdown_deadline : Ref[Int64?]
   log_limit : Int32
+  changes : @async.Queue[Unit]
+  inherited : Map[String, String]?
+  service_environment : Map[String, Map[String, String]]
+  log_secrets : Array[Bytes]
   events : Array[Event]
   children : Array[Child?]
   resources : Array[() -> Unit]
-  probes : Array[@async.Task[Result[Unit, String]]?]
+  probes : Array[@async.Task[Result[Unit, ReadinessFailure]]?]
   mut scenario : Child?
   mut scenario_exit : Int32?
+}
+
+///|
+fn Session::watch_exit(
+  self : Session,
+  group : @async.TaskGroup[Unit],
+  child : Child,
+) -> Unit {
+  group.spawn_bg(no_wait=true, allow_failure=true, async fn() {
+    defer ignore(self.changes.try_put(()))
+    ignore(child.process.wait())
+  })
 }
 
 ///|
@@ -61,7 +77,15 @@ async fn Session::startup(
       if task is Some(task) && task.try_wait() is Some(ready) {
         let name = self.config.services[i].name
         if ready is Err(reason) {
-          return Some(service_failure(self.graph, name, "readiness", reason))
+          record(
+            self.events,
+            "readiness_failed",
+            service=name,
+            detail=reason.diagnostic(name).stringify(),
+          )
+          return Some(
+            service_failure(self.graph, name, "readiness", reason.message()),
+          )
         }
         self.probes[i] = None
         schedule.ready(i)
@@ -121,6 +145,11 @@ async fn Session::startup(
           self.fixture_directory,
           self.run_id,
           port_file~,
+          inherited=self.inherited,
+          log_secrets=self.log_secrets,
+          overrides=self.service_environment
+            .get(service.name)
+            .unwrap_or(Map([])),
           before_spawn=() => self.check_before_spawn("startup"),
         )
       }) catch {
@@ -130,7 +159,7 @@ async fn Session::startup(
             service_failure(self.graph, service.name, "spawn", "\{error}"),
           )
       }
-      guard child is Some(_) else {
+      guard child is Some(child) else {
         return Some(
           service_failure(
             self.graph,
@@ -141,15 +170,30 @@ async fn Session::startup(
         )
       }
 
+      self.watch_exit(group, child)
       self.probes[i] = Some(
         group.spawn(
-          () => wait_ready(service.ready, self.run_id, port_file~),
+          async fn() {
+            defer ignore(self.changes.try_put(()))
+            wait_ready(service.ready, self.run_id, port_file~)
+          },
           no_wait=true,
         ),
       )
     }
     if !schedule.complete() {
-      @async.sleep(10)
+      let changed = @async.with_timeout_opt(remaining_ms(deadline), () => {
+        self.changes.get()
+      })
+      guard changed is Some(_) else {
+        return Some(
+          self
+          .crashed("startup")
+          .unwrap_or(
+            session_failure("startup", "session startup deadline exceeded"),
+          ),
+        )
+      }
     }
   }
   self.crashed("startup")
@@ -180,8 +224,11 @@ async fn Session::execute(
       self.resources,
       self.fixture_directory,
       self.run_id,
+      inherited=self.inherited,
+      log_secrets=self.log_secrets,
       before_spawn=() => self.check_before_spawn("scenario"),
     )
+    self.watch_exit(group, scenario)
     for ;; {
       if self.crashed("scenario") is Some(failure) {
         break Some(failure)
@@ -201,7 +248,7 @@ async fn Session::execute(
           )
         }
       }
-      @async.sleep(10)
+      self.changes.get()
     }
   }) catch {
     DependencyExited(failure) => return Some(failure)
@@ -222,11 +269,31 @@ async fn Session::reap(
   name? : String,
 ) -> Bool {
   record(self.events, "stopping", service?=name)
-  let code = child.stop(grace_deadline, hard_deadline) catch {
-    error => {
-      record(self.events, "cleanup_failed", service?=name, detail="\{error}")
-      return false
+  self.record_stop(stop_child(child, grace_deadline, hard_deadline), name?)
+}
+
+///|
+async fn stop_child(
+  child : Child,
+  grace_deadline : Int64,
+  hard_deadline : Int64,
+) -> Result[Int32?, String] {
+  Ok(child.stop(grace_deadline, hard_deadline)) catch {
+    error => Err("\{error}")
+  }
+}
+
+///|
+fn Session::record_stop(
+  self : Session,
+  result : Result[Int32?, String],
+  name? : String,
+) -> Bool {
+  guard result is Ok(code) else {
+    if result is Err(error) {
+      record(self.events, "cleanup_failed", service?=name, detail=error)
     }
+    return false
   }
   record(
     self.events,
@@ -274,31 +341,49 @@ async fn Session::cleanup(self : Session, failure : Failure?) -> Failure? {
             "service_blocked"
           },
           service=name,
+          detail?=cause.service
+            .bind(root => self.graph.dependency_path(root, name))
+            .map(path => path.join(" -> ")),
         )
       }
     }
   }
   let mut ok = true
   let ordered : Array[(Child, String?)] = []
-  if self.scenario is Some(child) {
-    ordered.push((child, None))
-  }
   let by_name : Map[String, Int32] = Map([])
   for i, service in self.config.services {
     by_name[service.name] = i
-  }
-  for name in self.graph.shutdown_order() {
-    if self.children[by_name[name]] is Some(child) {
-      ordered.push((child, Some(name)))
-    }
   }
   let grace_deadline = @async.now() +
     self.config.limits.shutdown_grace_ms.to_int64()
   let hard_deadline = grace_deadline + 2000L
   self.shutdown_deadline.val = Some(grace_deadline)
-  for (child, name) in ordered {
-    if !self.reap(child, grace_deadline, hard_deadline, name?) {
+  if self.scenario is Some(child) {
+    ordered.push((child, None))
+    if !self.reap(child, grace_deadline, hard_deadline) {
       ok = false
+    }
+  }
+  for tier in self.graph.layers().rev() {
+    let children = tier
+      .rev()
+      .filter_map(name => {
+        self.children[by_name[name]].map(child => (child, name))
+      })
+    let stops : Array[async () -> Result[Int32?, String]] = []
+    for (child, name) in children {
+      ordered.push((child, Some(name)))
+      record(self.events, "stopping", service=name)
+      stops.push(() => stop_child(child, grace_deadline, hard_deadline))
+    }
+    let results = @async.all(
+      stops[:],
+      max_concurrent=self.config.limits.max_parallel,
+    )
+    for i, result in results {
+      if !self.record_stop(result, name=children[i].1) {
+        ok = false
+      }
     }
   }
   let log_deadline = @async.now() + 500L
@@ -329,6 +414,9 @@ pub async fn run(
   command : Array[String],
   output_root~ : String = ".moonharness",
   reap_orphans~ : Bool = false,
+  env_allowlist? : Array[String],
+  service_environment~ : Map[String, Map[String, String]] = Map([]),
+  redact_logs~ : Array[String] = [],
 ) -> (RunReport, String) {
   let config = {
     ..config,
@@ -342,6 +430,9 @@ pub async fn run(
   }
   let command = command.copy()
   let graph = config.validate()
+  let inherited = env_allowlist.map(names => inherited_environment(names))
+  let service_environment = checked_environment(graph, service_environment)
+  let log_secrets = prepare_redaction(redact_logs)
   if reap_orphans {
     enable_orphan_reaping()
   }
@@ -383,6 +474,10 @@ pub async fn run(
     children: Array::make(count, None),
     resources: [],
     probes: Array::make(count, None),
+    changes: @async.Queue(kind=DiscardOldest(1)),
+    inherited,
+    service_environment,
+    log_secrets,
     scenario: None,
     scenario_exit: None,
   }

@@ -77,9 +77,9 @@ async test "HTTP readiness can require the current run ID" {
         conn.end_response()
       })
     })
-    assert_eq(probe_once(probe, "expected-session"), None)
+    assert_true(probe_once(probe, "expected-session") is None)
     assert_eq(
-      probe_once(probe, "different-session"),
+      probe_once(probe, "different-session").map(issue => issue.message),
       Some("HTTP readiness response did not match the run ID"),
     )
   })

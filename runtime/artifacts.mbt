@@ -62,9 +62,18 @@ async fn Session::service_snapshot(self : Session, report : RunReport) -> Json {
         "log_capture" => {
           logs = event.detail.unwrap_or("unknown")
           json_optional(fields, "log_capture", event.detail)
+          fields["log_transition_ms"] = Json(event.timestamp_ms.to_string())
           continue
         }
         _ => continue
+      }
+      if event.event == "service_affected" || event.event == "service_blocked" {
+        json_optional(fields, "cause_path", event.detail)
+      }
+      if event.event == "stopped" || event.event == "cleanup_failed" {
+        fields["cleanup_transition_ms"] = Json(event.timestamp_ms.to_string())
+      } else {
+        fields["execution_transition_ms"] = Json(event.timestamp_ms.to_string())
       }
       last_transition = Some(event.timestamp_ms)
     }

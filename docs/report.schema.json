@@ -71,6 +71,21 @@
         "$ref": "#/$defs/event"
       }
     },
+    "readiness_diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["service", "code", "attempts", "last_code", "last_error"],
+        "properties": {
+          "service": { "type": "string" },
+          "code": { "const": "readiness_timeout" },
+          "attempts": { "type": "integer", "minimum": 0 },
+          "last_code": { "type": "string" },
+          "last_error": { "type": "string" },
+          "last_http_status": { "type": "integer", "minimum": 100, "maximum": 599 }
+        }
+      }
+    },
     "scenario_exit_code": {
       "type": "integer"
     }
