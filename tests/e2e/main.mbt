@@ -1,15 +1,20 @@
 ///|
-fn assert_reaped(report : @runtime.RunReport) -> Unit raise {
+fn assert_reaped(
+  config : @harness.Config,
+  report : @runtime.RunReport,
+) -> Unit raise {
   let started = report.events.filter(fn(event) {
     event.event == "service_started"
   })
   let stopped = report.events.filter(fn(event) {
     event.event == "stopped" && event.service is Some(_)
   })
-  assert_eq(
-    stopped.map(fn(event) { event.service }),
-    started.map(fn(event) { event.service }).rev(),
-  )
+  let started_names = started.filter_map(fn(event) { event.service })
+  let expected = config
+    .validate()
+    .shutdown_order()
+    .filter(name => started_names.contains(name))
+  assert_eq(stopped.filter_map(fn(event) { event.service }), expected)
   assert_false(
     report.events.iter().any(fn(event) { event.event == "cleanup_failed" }),
   )
@@ -44,12 +49,28 @@ async fn verify_cases() -> Unit {
   )
   let config = {
     ..config,
-    services: config.services.map(fn(service) { { ..service, program, } }),
+    services: config.services.map(fn(service) {
+      {
+        ..service,
+        program,
+        args: [service.name, "0"],
+        ready: HttpSession("127.0.0.1", 0, "/health", 200, 5000),
+      }
+    }),
   }
-  let (success, path) = @runtime.run(config, [program, "smoke"])
+  let (success, path) = @async.with_task_group(async fn(group) {
+    let first = group.spawn(() => @runtime.run(config, [program, "smoke"]))
+    let (second, second_path) = @runtime.run(config, [program, "smoke"])
+    guard second.success else { fail(second.to_json().stringify()) }
+    let (first_report, first_path) = first.wait()
+    assert_true(first_path != second_path)
+    assert_true(first_report.run_id != second.run_id)
+    assert_reaped(config, second)
+    (first_report, first_path)
+  })
   guard success.success else { fail(success.to_json().stringify()) }
   assert_eq(success.scenario_exit_code, Some(0))
-  assert_reaped(success)
+  assert_reaped(config, success)
   let raw = @fs.read_file(path).text()
   assert_true(raw.contains("\"success\":true"))
   let ready = success.events.filter(fn(event) { event.event == "service_ready" })
@@ -65,7 +86,9 @@ async fn verify_cases() -> Unit {
     ready[0].sequence < api_start.sequence &&
     ready[1].sequence < api_start.sequence,
   )
-  println("PASS successful DAG, HTTP scenario and reverse shutdown")
+  println(
+    "PASS concurrent DAG sessions with kernel-assigned ports and reverse shutdown",
+  )
 
   let (early, early_path) = @runtime.run(
     with_service(config, "auth", ["fail"]),
@@ -83,7 +106,7 @@ async fn verify_cases() -> Unit {
       event.event == "service_blocked" && event.service == Some("api")
     }),
   )
-  assert_reaped(early)
+  assert_reaped(config, early)
   let root = early_path[:early_path.length() - "/report.json".length()].to_owned()
   let snapshot = @json.parse(@fs.read_file(root + "/services.json").text())
   guard snapshot is { "services": Array(services), .. } else {
@@ -106,7 +129,7 @@ async fn verify_cases() -> Unit {
     config,
     "storage",
     ["idle"],
-    ready=Http("127.0.0.1", 18082, "/health", 200, 900),
+    ready=HttpSession("127.0.0.1", 0, "/health", 200, 900),
   )
   let (slow, _) = @runtime.run(timeout, [])
   guard !slow.success && slow.failure is Some(cause) else {
@@ -114,11 +137,11 @@ async fn verify_cases() -> Unit {
   }
   assert_eq(cause.phase, "readiness")
   assert_eq(cause.service, Some("storage"))
-  assert_reaped(slow)
+  assert_reaped(config, slow)
   println("PASS probe timeout rolls back started services")
 
   let (crashed, _) = @runtime.run(
-    with_service(config, "storage", ["crash", "18082"]),
+    with_service(config, "storage", ["crash", "0"]),
     [program, "idle"],
   )
   guard !crashed.success && crashed.failure is Some(cause) else {
@@ -127,7 +150,7 @@ async fn verify_cases() -> Unit {
   assert_eq(cause.phase, "scenario")
   assert_eq(cause.service, Some("storage"))
   assert_true(cause.exit_code is Some(code) && code != 0)
-  assert_reaped(crashed)
+  assert_reaped(config, crashed)
   println("PASS running dependency crash stops scenario and other services")
 }
 

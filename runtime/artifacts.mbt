@@ -24,25 +24,43 @@ async fn Session::service_snapshot(self : Session, report : RunReport) -> Json {
       "depends_on": Json(service.depends_on),
     }
     let mut status = "not_started"
+    let mut execution = "not_started"
+    let mut cleanup = "not_started"
+    let mut logs = "not_started"
     let mut last_transition : UInt64? = None
     for event in events {
       match event.event {
-        "service_starting" => status = "starting"
-        "service_started" => status = "started"
-        "service_ready" => status = "ready"
-        "service_blocked" => status = "blocked"
+        "service_starting" => {
+          status = "starting"
+          execution = status
+        }
+        "service_started" => {
+          status = "started"
+          execution = status
+        }
+        "service_ready" => {
+          status = "ready"
+          execution = status
+        }
+        "service_blocked" => {
+          status = "blocked"
+          execution = status
+        }
         "service_affected" => fields["affected"] = Json(true)
         "stopped" => {
           status = "stopped"
+          cleanup = "completed"
           if event.detail is Some(detail) {
             fields["stop_exit_code"] = Json(@string.parse_int(detail))
           }
         }
         "cleanup_failed" => {
           status = "cleanup_failed"
+          cleanup = "failed"
           json_optional(fields, "cleanup_error", event.detail)
         }
         "log_capture" => {
+          logs = event.detail.unwrap_or("unknown")
           json_optional(fields, "log_capture", event.detail)
           continue
         }
@@ -52,13 +70,14 @@ async fn Session::service_snapshot(self : Session, report : RunReport) -> Json {
     }
     if report.failure is Some(cause) && cause.service == Some(service.name) {
       fields["failure"] = Json(cause)
+      execution = if cause.phase == "readiness" ||
+        cause.message == "startup deadline exceeded" {
+        "timed_out"
+      } else {
+        "failed"
+      }
       if status != "cleanup_failed" {
-        status = if cause.phase == "readiness" ||
-          cause.message == "startup deadline exceeded" {
-          "timed_out"
-        } else {
-          "failed"
-        }
+        status = execution
       }
     }
     if self.children[index] is Some(child) {
@@ -79,6 +98,9 @@ async fn Session::service_snapshot(self : Session, report : RunReport) -> Json {
       }
     }
     fields["status"] = Json(status)
+    fields["execution_status"] = Json(execution)
+    fields["cleanup_status"] = Json(cleanup)
+    fields["log_status"] = Json(logs)
     services.push(Json::object(fields))
   }
   {

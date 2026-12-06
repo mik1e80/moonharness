@@ -4,10 +4,13 @@ priv struct Session {
   config : @harness.Config
   directory : String
   fixture_directory : String
+  run_id : String
+  shutdown_deadline : Ref[Int64?]
+  log_limit : Int32
   events : Array[Event]
   children : Array[Child?]
   resources : Array[() -> Unit]
-  probes : Array[@async.Task[Bool]?]
+  probes : Array[@async.Task[Result[Unit, String]]?]
   mut scenario : Child?
   mut scenario_exit : Int32?
 }
@@ -32,6 +35,18 @@ fn Session::crashed(self : Session, phase : String) -> Failure? raise {
 }
 
 ///|
+priv suberror DependencyExited {
+  DependencyExited(Failure)
+}
+
+///|
+fn Session::check_before_spawn(self : Session, phase : String) -> Unit raise {
+  if self.crashed(phase) is Some(failure) {
+    raise DependencyExited(failure)
+  }
+}
+
+///|
 async fn Session::startup(
   self : Session,
   group : @async.TaskGroup[Unit],
@@ -45,15 +60,8 @@ async fn Session::startup(
     for i, task in self.probes {
       if task is Some(task) && task.try_wait() is Some(ready) {
         let name = self.config.services[i].name
-        if !ready {
-          return Some(
-            service_failure(
-              self.graph,
-              name,
-              "readiness",
-              "readiness deadline exceeded",
-            ),
-          )
+        if ready is Err(reason) {
+          return Some(service_failure(self.graph, name, "readiness", reason))
         }
         self.probes[i] = None
         schedule.ready(i)
@@ -68,8 +76,28 @@ async fn Session::startup(
     }
     for i in schedule.dispatch() {
       let service = self.config.services[i]
-      let left = (deadline - @async.now()).max(1L).to_int()
+      let budget = (deadline - @async.now()).max(1L).to_int()
+      if occupied_endpoint(service.ready, budget) is Some(endpoint) {
+        return Some(
+          service_failure(
+            self.graph,
+            service.name,
+            "preflight",
+            "readiness endpoint \{endpoint} is already listening",
+          ),
+        )
+      }
+      if self.crashed("startup") is Some(failure) {
+        return Some(failure)
+      }
+      let left = (deadline - @async.now()).to_int()
+      if left <= 0 {
+        return Some(
+          session_failure("startup", "session startup deadline exceeded"),
+        )
+      }
       let prefix = "\{self.directory}/service-\{service.name}"
+      let port_file = "\{self.fixture_directory}/\{service.name}.port"
       record(self.events, "service_starting", service=service.name)
       let child = @async.with_timeout_opt(left, () => {
         start_child(
@@ -78,7 +106,8 @@ async fn Session::startup(
           service.args,
           service.cwd,
           prefix,
-          self.config.limits.shutdown_grace_ms,
+          self.shutdown_deadline,
+          self.log_limit,
           child => {
             self.children[i] = Some(child)
             record(
@@ -90,8 +119,12 @@ async fn Session::startup(
           },
           self.resources,
           self.fixture_directory,
+          self.run_id,
+          port_file~,
+          before_spawn=() => self.check_before_spawn("startup"),
         )
       }) catch {
+        DependencyExited(failure) => return Some(failure)
         error =>
           return Some(
             service_failure(self.graph, service.name, "spawn", "\{error}"),
@@ -109,7 +142,10 @@ async fn Session::startup(
       }
 
       self.probes[i] = Some(
-        group.spawn(() => wait_ready(service.ready), no_wait=true),
+        group.spawn(
+          () => wait_ready(service.ready, self.run_id, port_file~),
+          no_wait=true,
+        ),
       )
     }
     if !schedule.complete() {
@@ -138,10 +174,13 @@ async fn Session::execute(
       args.to_owned(),
       None,
       self.directory + "/scenario",
-      self.config.limits.shutdown_grace_ms,
+      self.shutdown_deadline,
+      self.log_limit,
       child => self.scenario = Some(child),
       self.resources,
       self.fixture_directory,
+      self.run_id,
+      before_spawn=() => self.check_before_spawn("scenario"),
     )
     for ;; {
       if self.crashed("scenario") is Some(failure) {
@@ -165,6 +204,7 @@ async fn Session::execute(
       @async.sleep(10)
     }
   }) catch {
+    DependencyExited(failure) => return Some(failure)
     error => return Some(session_failure("scenario", "\{error}"))
   }
   match result {
@@ -174,9 +214,15 @@ async fn Session::execute(
 }
 
 ///|
-async fn Session::reap(self : Session, child : Child, name? : String) -> Bool {
+async fn Session::reap(
+  self : Session,
+  child : Child,
+  grace_deadline : Int64,
+  hard_deadline : Int64,
+  name? : String,
+) -> Bool {
   record(self.events, "stopping", service?=name)
-  let code = child.stop(self.config.limits.shutdown_grace_ms) catch {
+  let code = child.stop(grace_deadline, hard_deadline) catch {
     error => {
       record(self.events, "cleanup_failed", service?=name, detail="\{error}")
       return false
@@ -192,9 +238,7 @@ async fn Session::reap(self : Session, child : Child, name? : String) -> Bool {
     service?=name,
     detail?=code.map(fn(value) { value.to_string() }),
   )
-  let logs = child.log_status()
-  record(self.events, "log_capture", service?=name, detail=logs)
-  code is Some(_) && (logs == "complete" || logs == "truncated")
+  code is Some(_)
 }
 
 ///|
@@ -235,15 +279,33 @@ async fn Session::cleanup(self : Session, failure : Failure?) -> Failure? {
     }
   }
   let mut ok = true
-  if self.scenario is Some(child) && !self.reap(child) {
-    ok = false
+  let ordered : Array[(Child, String?)] = []
+  if self.scenario is Some(child) {
+    ordered.push((child, None))
   }
   let by_name : Map[String, Int32] = Map([])
   for i, service in self.config.services {
     by_name[service.name] = i
   }
   for name in self.graph.shutdown_order() {
-    if self.children[by_name[name]] is Some(child) && !self.reap(child, name~) {
+    if self.children[by_name[name]] is Some(child) {
+      ordered.push((child, Some(name)))
+    }
+  }
+  let grace_deadline = @async.now() +
+    self.config.limits.shutdown_grace_ms.to_int64()
+  let hard_deadline = grace_deadline + 2000L
+  self.shutdown_deadline.val = Some(grace_deadline)
+  for (child, name) in ordered {
+    if !self.reap(child, grace_deadline, hard_deadline, name?) {
+      ok = false
+    }
+  }
+  let log_deadline = @async.now() + 500L
+  for (child, name) in ordered {
+    let logs = child.log_status(log_deadline)
+    record(self.events, "log_capture", service?=name, detail=logs)
+    if logs != "complete" && logs != "truncated" {
       ok = false
     }
   }
@@ -268,7 +330,18 @@ pub async fn run(
   output_root~ : String = ".moonharness",
   reap_orphans~ : Bool = false,
 ) -> (RunReport, String) {
-  let graph = @harness.Graph::build(config.services)
+  let config = {
+    ..config,
+    services: config.services.map(fn(service) {
+      {
+        ..service,
+        args: service.args.copy(),
+        depends_on: service.depends_on.copy(),
+      }
+    }),
+  }
+  let command = command.copy()
+  let graph = config.validate()
   if reap_orphans {
     enable_orphan_reaping()
   }
@@ -301,6 +374,11 @@ pub async fn run(
     config,
     directory,
     fixture_directory,
+    run_id,
+    shutdown_deadline: Ref(None),
+    log_limit: stream_log_limit(
+      count + (if command.is_empty() { 0 } else { 1 }),
+    ),
     events: [],
     children: Array::make(count, None),
     resources: [],

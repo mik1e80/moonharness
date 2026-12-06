@@ -2,7 +2,18 @@
 extern "c" fn has_linux_groups() -> Bool = "moonharness_has_linux_groups"
 
 ///|
-extern "c" fn signal_group(pid : Int32, action : Int32) -> Int32 = "moonharness_signal_group"
+extern "c" fn open_group_handle(pid : Int32) -> Int32 = "moonharness_open_group_handle"
+
+///|
+extern "c" fn close_group_handle(fd : Int32) -> Unit = "moonharness_close_group_handle"
+
+///|
+extern "c" fn signal_group(
+  pid : Int32,
+  fd : Int32,
+  action : Int32,
+  leader_reaped : Bool,
+) -> Int32 = "moonharness_signal_group"
 
 ///|
 extern "c" fn enable_subreaper() -> Int32 = "moonharness_enable_subreaper"
@@ -34,8 +45,13 @@ fn launch_command(
 }
 
 ///|
-fn group_exists(pid : Int32, action : Int32) -> Bool raise {
-  match signal_group(pid, action) {
+fn group_exists(
+  pid : Int32,
+  fd : Int32,
+  action : Int32,
+  leader_reaped : Bool,
+) -> Bool raise {
+  match signal_group(pid, fd, action, leader_reaped) {
     0 => true
     1 => false
     errno => fail("process group \{pid}, action \{action}: errno \{-errno}")
@@ -43,12 +59,20 @@ fn group_exists(pid : Int32, action : Int32) -> Bool raise {
 }
 
 ///|
-async fn wait_for_group(process : @process.Process, timeout : Int32) -> Bool {
+async fn wait_for_group(
+  process : @process.Process,
+  fd : Int32,
+  timeout : Int32,
+) -> Bool {
   let pid = process.pid
   let gone = @async.with_timeout_opt(timeout, async fn() {
     for ;; {
       // waitpid must never consume a status owned by moonbitlang/async.
-      if process.try_wait() is Some(_) {
+      let leader_reaped = process.try_wait() is Some(_)
+      if !group_exists(pid, fd, 0, leader_reaped) {
+        break
+      }
+      if leader_reaped {
         for ;; {
           match reap_group_child(pid) {
             0 => break
@@ -57,7 +81,7 @@ async fn wait_for_group(process : @process.Process, timeout : Int32) -> Bool {
           }
         }
       }
-      if !group_exists(pid, 0) {
+      if !group_exists(pid, fd, 0, leader_reaped) {
         break
       }
       @async.sleep(10)
@@ -67,14 +91,26 @@ async fn wait_for_group(process : @process.Process, timeout : Int32) -> Bool {
 }
 
 ///|
-async fn stop_process(process : @process.Process, grace : Int32) -> Int32? {
+fn remaining_ms(deadline : Int64) -> Int32 {
+  (deadline - @async.now()).max(1L).to_int()
+}
+
+///|
+async fn stop_process(
+  process : @process.Process,
+  fd : Int32,
+  grace_deadline : Int64,
+  hard_deadline : Int64,
+) -> Int32? {
   guard has_linux_groups() else {
     process.cancel()
-    return @async.with_timeout_opt(grace + 2000, () => process.wait())
+    return @async.with_timeout_opt(remaining_ms(hard_deadline), () => {
+      process.wait()
+    })
   }
   let pid = process.pid
   let mut code = process.try_wait()
-  let mut signalled = group_exists(pid, 1)
+  let mut signalled = group_exists(pid, fd, 1, code is Some(_))
   if !signalled {
     // Interruptions can arrive before setsid has entered the new session.
     // Stop the launcher and check again if it had time to create a group.
@@ -82,18 +118,21 @@ async fn stop_process(process : @process.Process, grace : Int32) -> Int32? {
       return Some(exit_code)
     }
     process.cancel()
-    code = @async.with_timeout_opt(grace + 2000, () => process.wait())
+    code = @async.with_timeout_opt(remaining_ms(hard_deadline), () => {
+      process.wait()
+    })
     guard code is Some(_) else { return None }
-    signalled = group_exists(pid, 1)
+    signalled = group_exists(pid, fd, 1, true)
   }
-  if signalled && !wait_for_group(process, grace) {
-    ignore(group_exists(pid, 2))
-    guard wait_for_group(process, 2000) else {
+  if signalled && !wait_for_group(process, fd, remaining_ms(grace_deadline)) {
+    ignore(group_exists(pid, fd, 2, process.try_wait() is Some(_)))
+    guard wait_for_group(process, fd, remaining_ms(hard_deadline)) else {
       fail("process group \{pid} still exists after SIGKILL")
     }
   }
   match code {
     Some(_) => code
-    None => @async.with_timeout_opt(2000, () => process.wait())
+    None =>
+      @async.with_timeout_opt(remaining_ms(hard_deadline), () => process.wait())
   }
 }

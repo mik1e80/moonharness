@@ -2,26 +2,55 @@
 const LogLimit = 1_048_576
 
 ///|
-priv struct Child {
-  process : @process.Process
-  drains : Array[@async.Task[Bool]]
+const SessionLogLimit = 67_108_864
+
+///|
+fn stream_log_limit(children : Int32) -> Int32 {
+  LogLimit.min(SessionLogLimit / (children * 2))
 }
 
 ///|
-async fn capture(input : @process.ReadFromProcess, output : @fs.File) -> Bool {
+priv struct Child {
+  process : @process.Process
+  group_handle : Int32
+  drains : Array[@async.Task[String]]
+}
+
+///|
+async fn capture(
+  input : @process.ReadFromProcess,
+  output : @fs.File,
+  limit~ : Int32 = LogLimit,
+) -> String {
   let mut kept = 0
   let mut truncated = false
+  let mut write_failed = false
   while input.read_some(max_len=8192) is Some(chunk) {
-    let size = (LogLimit - kept).min(chunk.length())
-    if size > 0 {
-      output.write_at(chunk[:size], position=kept.to_int64())
-      kept += size
+    let size = (limit - kept).min(chunk.length())
+    if size > 0 && !write_failed {
+      let written = try {
+        output.write_at(chunk[:size], position=kept.to_int64())
+        true
+      } catch {
+        _ => false
+      }
+      if written {
+        kept += size
+      } else {
+        write_failed = true
+      }
     }
     if size < chunk.length() {
       truncated = true
     }
   }
-  truncated
+  if write_failed {
+    "write_error"
+  } else if truncated {
+    "truncated"
+  } else {
+    "complete"
+  }
 }
 
 ///|
@@ -31,10 +60,14 @@ async fn start_child(
   args : Array[String],
   cwd : String?,
   prefix : String,
-  grace : Int32,
+  shutdown_deadline : Ref[Int64?],
+  log_limit : Int32,
   register : (Child) -> Unit,
   resources : Array[() -> Unit],
   fixture_directory : String,
+  run_id : String,
+  port_file? : String,
+  before_spawn~ : () -> Unit raise,
 ) -> Child {
   let (stdout, stdout_target) = @process.read_from_process()
   resources.push(() => stdout.close())
@@ -61,48 +94,74 @@ async fn start_child(
     Some(path) => Some(@fs.realpath(path)[:])
   }
   let (program, args) = launch_command(program, args)
+  let extra_env = Map([
+    ("MOONHARNESS_FIXTURE_DIR", fixture_directory),
+    ("MOONHARNESS_RUN_ID", run_id),
+  ])
+  if port_file is Some(path) {
+    extra_env["MOONHARNESS_READY_PORT_FILE"] = path
+  }
   @async.protect_from_cancel(async fn() {
+    before_spawn()
     let process = @process.spawn(
       group,
       program,
       args,
       cwd?=working,
-      extra_env=Map([("MOONHARNESS_FIXTURE_DIR", fixture_directory)]),
+      extra_env~,
       stdout=stdout_target,
       stderr=stderr_target,
-      cancel_handler=@process.graceful_cancel(timeout=grace),
+      cancel_handler=pid => {
+        match shutdown_deadline.val {
+          Some(deadline) if deadline > @async.now() =>
+            @process.graceful_cancel(timeout=remaining_ms(deadline))(pid)
+          _ => @process.hard_cancel()(pid)
+        }
+      },
       no_wait=true,
     )
+    // The async backend cannot collect the direct child until its task runs.
+    // Open the handle before this coroutine next yields.
+    let group_handle = open_group_handle(process.pid)
+    if group_handle >= 0 {
+      resources.push(() => close_group_handle(group_handle))
+    }
     let drains = [
       group.spawn(
-        async fn() { capture(stdout, output) },
+        async fn() { capture(stdout, output, limit=log_limit) },
         no_wait=true,
         allow_failure=true,
       ),
       group.spawn(
-        async fn() { capture(stderr, errors) },
+        async fn() { capture(stderr, errors, limit=log_limit) },
         no_wait=true,
         allow_failure=true,
       ),
     ]
-    let child = { process, drains, }
+    let child = { process, group_handle, drains, }
     register(child)
     child
   })
 }
 
 ///|
-async fn Child::stop(self : Child, grace : Int32) -> Int32? {
-  stop_process(self.process, grace)
+async fn Child::stop(
+  self : Child,
+  grace_deadline : Int64,
+  hard_deadline : Int64,
+) -> Int32? {
+  stop_process(self.process, self.group_handle, grace_deadline, hard_deadline)
 }
 
 ///|
-async fn Child::log_status(self : Child) -> String {
-  let status = @async.with_timeout_opt(500, async fn() {
+async fn Child::log_status(self : Child, deadline : Int64) -> String {
+  let status = @async.with_timeout_opt(remaining_ms(deadline), async fn() {
     let mut truncated = false
     for drain in self.drains {
-      if drain.wait() {
-        truncated = true
+      match drain.wait() {
+        "write_error" => return "write_error"
+        "truncated" => truncated = true
+        _ => ()
       }
     }
     if truncated {

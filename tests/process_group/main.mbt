@@ -52,7 +52,12 @@ fn create_config(kind : String) -> Json {
       "args": Json(command),
     }
     if kind == "readiness" {
-      service["ready"] = { "kind": "http", "port": 1, "timeout_ms": 800 }
+      service["ready"] = {
+        "kind": "http",
+        "port": 0,
+        "verify_run_id": true,
+        "timeout_ms": 800,
+      }
     }
     [Json::object(service)]
   }
@@ -133,6 +138,60 @@ async fn check_case(
 }
 
 ///|
+async fn check_shared_grace(cli : String, root : String) -> Unit {
+  let case_dir = root + "/shared-grace"
+  @fs.mkdir(case_dir)
+  let services : Array[Json] = []
+  for index in 0..<4 {
+    let name = "worker-\{index}"
+    let command = "trap '' TERM; printf '%s' \"$$\" > \"$1.pid\"; exec /bin/sleep 12"
+    services.push({
+      "name": Json(name),
+      "program": "/bin/sh",
+      "args": Json(["-c", command, "worker", name]),
+    })
+  }
+  let config : Json = {
+    "version": 1,
+    "limits": { "shutdown_grace_ms": 750, "scenario_timeout_ms": 5000 },
+    "services": Json(services),
+  }
+  @fs.write_file(case_dir + "/config.json", config.stringify())
+  let scenario = "for name in worker-0 worker-1 worker-2 worker-3; do while [ ! -s \"$name.pid\" ]; do /bin/sleep 0.01; done; done"
+  let status = @process.run(
+    cli,
+    ["run", "--config", "config.json", "--", "/bin/sh", "-c", scenario],
+    cwd=case_dir,
+  )
+  assert_eq(status, 0)
+  let report = read_report(case_dir)
+  guard report is { "success": true, "events": Array(events), .. } else {
+    fail(report.stringify())
+  }
+  let elapsed = events.filter_map(fn(event) {
+    match event {
+      {
+        "event": "stopping"
+        | "stopped",
+        "service": String(_),
+        "timestamp_ms": Number(ms, ..),
+        ..
+      } => Some(ms)
+      _ => None
+    }
+  })
+  guard elapsed is [first, .., last] else {
+    fail("missing shutdown timestamps")
+  }
+  assert_eq(elapsed.length(), 8)
+  assert_true(last - first < 2300.0)
+  for index in 0..<4 {
+    assert_missing(@fs.read_file(case_dir + "/worker-\{index}.pid").text())
+  }
+  println("PASS four TERM-resistant workers share one shutdown grace period")
+}
+
+///|
 async fn main {
   let cli = @fs.realpath(Cli)
   let root = "\{@fs.realpath(".")}/.moonharness/process-group-\{@env.now()}"
@@ -143,5 +202,6 @@ async fn main {
     check_case(cli, root, "crash", "scenario")
     check_case(cli, root, "interrupt", "cancelled", signal="-INT")
     check_case(cli, root, "terminate", "cancelled", signal="-TERM")
+    check_shared_grace(cli, root)
   })
 }

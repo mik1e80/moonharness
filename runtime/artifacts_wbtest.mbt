@@ -14,7 +14,18 @@ async test "a report publication failure leaves no regular completion marker" {
 }
 
 ///|
-async test "log capture propagates a write failure" {
+test "all stream limits fit the session log budget" {
+  assert_eq(stream_log_limit(1), LogLimit)
+  assert_eq(stream_log_limit(32), LogLimit)
+  let largest_session = 257
+  assert_true(stream_log_limit(largest_session) < LogLimit)
+  assert_true(
+    stream_log_limit(largest_session) * largest_session * 2 <= SessionLogLimit,
+  )
+}
+
+///|
+async test "log capture drains after a write failure" {
   let directory = ".moonharness/log-write-test-\{@env.now()}"
   @fs.mkdir(directory, recursive=true)
   defer @fs.rmdir(directory, recursive=true)
@@ -42,8 +53,7 @@ async test "log capture propagates a write failure" {
     let process = @process.spawn(group, program, args, stdout=sink)
     let closed = @fs.open(directory + "/log", mode=ReadOnly)
     defer closed.close()
-    let result = Some(capture(input, closed)) catch { _ => None }
-    assert_eq(result, None)
+    assert_eq(capture(input, closed), "write_error")
     process.wait()
   })
   assert_eq(status, 0)
