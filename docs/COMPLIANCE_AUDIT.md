@@ -29,3 +29,17 @@
 - Go 1.26.2 的完整 BSD-3-Clause 原文单独随附。Core NOTICE 也保留了 Go、V8、fdlibm、FreeBSD、Arm 和 Rich Felker 的声明。
 - Native Runtime 采用官方镜像的固定许可证证据，实际构建使用的 runtime.c 哈希单独记录。组件来源和许可原文校验值见 [licenses/manifest.json](../licenses/manifest.json)。
 - 发布门禁在 Linux 核查 ELF 架构、依赖共享库、搜索路径及符号线索，输出 BUILD_INFO.json 和 SPDX SBOM。随后解包检查实际分发内容及文件哈希。已验证缺少 LICENSE、Go 许可、Core NOTICE、第三方索引，修改原文和变更依赖均能触发门禁失败。
+
+
+## v0.1.1 候选包验证
+
+候选包对应提交 `39d7daab5719bc6eea0653c0cf255eba6ac47936`。定向功能检查、优化版 CLI 冒烟验证、许可门禁及上传均通过。下载后再次核对外层附件哈希和两个内层压缩包的 SHA-256，并逐项验证两包中的 10 份清单所列许可文件。
+
+| 分发文件 | SHA-256 |
+| --- | --- |
+| `moonharness-v0.1.1-linux-x86_64.tar.gz` | `142c45615d9e5f258fbce69f522d4fd71d01dd7528b046ef5c27394b99232af8` |
+| `mik1e80-moonharness-0.1.1.zip` | `160a5cfe9effb44ec6386fdc945f8c8e073bdbad4e6a52d6fe83f41898e51617` |
+
+优化版 ELF 的直接动态依赖为 `libc.so.6`。外层附件、BUILD_INFO.json、实际可执行文件和 SPDX 2.3 SBOM 的哈希及提交号均已交叉核对，SBOM 正确标记 Go BSD-3-Clause。解包的 v0.1.1 源码也已通过独立 MoonBit 项目导入验证。本记录对应表中的候选包，后续构建须重新计算校验值。
+
+[功能检查](https://github.com/mik1e80/moonharness/actions/runs/47666506078) · [发布门禁](https://github.com/mik1e80/moonharness/actions/runs/47666505857) · [已核对的候选包](https://github.com/mik1e80/moonharness/actions/runs/47666505857/artifacts/15994572275)
