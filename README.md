@@ -2,10 +2,12 @@
 
 MoonHarness 是用 MoonBit 编写的多进程集成测试编排引擎。配置先构建服务依赖图，再按就绪状态启动下游。运行结束时按逆拓扑顺序回收已启动的进程，并输出可定位到根因服务的 JSON 报告。
 
-## v0.1.0 已发布
+## v0.1.1 已发布
 
-- [GitHub Release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.0) 保留模块源码与历史校验文件。原 Linux x86-64 二进制因缺少适用的第三方声明已撤下。
-- [Mooncakes](https://mooncakes.io/docs/mik1e80/moonharness%400.1.0) 提供 MoonBit 模块，可用 `moon add mik1e80/moonharness@0.1.0` 安装。
+- [GitHub Release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.1) 提供已核对的 Linux x86-64 压缩包、源码 ZIP 和 SHA256SUMS。
+- [Mooncakes](https://mooncakes.io/docs/mik1e80/moonharness%400.1.1) 可用 `moon add mik1e80/moonharness@0.1.1` 安装，已在独立项目中验证。
+
+原 v0.1.0 Linux 二进制因许可声明遗漏已撤下。[历史 Release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.0) 保留源码 ZIP 和历史校验文件。
 
 v0.1.1 整改版补齐再分发所需的第三方材料。自有源码采用 [Apache-2.0](LICENSE)。发布包的第三方许可见 [NOTICE](NOTICE)、[第三方索引](THIRD_PARTY_NOTICES.md)及[发布记录](docs/RELEASE.md)。
 

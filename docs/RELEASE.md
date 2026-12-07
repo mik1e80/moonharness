@@ -1,12 +1,12 @@
 # Release history and verification
 
-## v0.1.1 license remediation
+## v0.1.1 published
 
 This patch updates the redistribution materials and release workflow on the v0.1 line. The release workflow uses the pinned MoonBit and Async snapshots, checks the license inventory, builds and smoke-tests the optimized Linux executable, and verifies the contents of both archives after extraction.
 
-The workflow artifact `moonharness-linux-x86_64-audited` contains the complete Linux tarball, the Mooncakes source ZIP and SHA256SUMS. Publish from the reviewed tag after the functional and distribution workflows pass for that tag. Run `sha256sum -c SHA256SUMS` after downloading the assets. The tarball includes BUILD_INFO.json and SBOM.spdx.json alongside all license texts.
+The [GitHub Release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.1) contains the audited Linux tarball, source ZIP and SHA256SUMS. All three public assets were downloaded again and matched the [tag CI](https://github.com/mik1e80/moonharness/actions/runs/47735517768) outputs. Run `sha256sum -c SHA256SUMS` after downloading the assets. The tarball includes BUILD_INFO.json and SBOM.spdx.json alongside all license texts.
 
-To publish the source to Mooncakes, check out the reviewed tag, confirm the `mik1e80` identity with `moon whoami`, then run `moon publish --dry-run` and `moon publish`. Verify the published source in a separate project with `moon add mik1e80/moonharness@0.1.1`.
+The [Mooncakes v0.1.1 source module](https://mooncakes.io/docs/mik1e80/moonharness%400.1.1) was installed by exact version and imported successfully in a separate MoonBit project. See the [audit record](COMPLIANCE_AUDIT.md) for post-publication evidence.
 
 ## v0.1.0 historical publication
 

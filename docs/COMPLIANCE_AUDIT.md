@@ -43,3 +43,19 @@
 优化版 ELF 的直接动态依赖为 `libc.so.6`。外层附件、BUILD_INFO.json、实际可执行文件和 SPDX 2.3 SBOM 的哈希及提交号均已交叉核对，SBOM 正确标记 Go BSD-3-Clause。解包的 v0.1.1 源码也已通过独立 MoonBit 项目导入验证。本记录对应表中的候选包，后续构建须重新计算校验值。
 
 [功能检查](https://github.com/mik1e80/moonharness/actions/runs/47666506078) · [发布门禁](https://github.com/mik1e80/moonharness/actions/runs/47666505857) · [已核对的候选包](https://github.com/mik1e80/moonharness/actions/runs/47666505857/artifacts/15994572275)
+
+
+## v0.1.1 正式发布验收
+
+v0.1.1 标签对应提交 `fdb13e706a0027d83ae753a0db37ade2173beff7`。标签 CI 通过后，正式发布了 3 个 GitHub 附件。从公开地址重新下载的文件均与标签 CI 产物一致。
+
+| 公开文件 | SHA-256 |
+| --- | --- |
+| GitHub Linux x86-64 tar.gz | `b341eee7adb4fbeb055693909950745e2c169955d4836a3a4244e7025d0674d8` |
+| GitHub 源码 ZIP | `0b9279d9c2218d3ee051fe9dc0d62b97b0172a6e99b0a3e0f5cab6b78aa4a204` |
+| GitHub SHA256SUMS | `ab8227ba3e9a40b93fa01b439e685ac69e539ba56cc789f586d4ca69fbcbaffd` |
+| Mooncakes 注册表源码 ZIP | `f98194a601cd65171e64b25dd5e1adfc12fea99aa991de25f1e17c2188d388bb` |
+
+从 Mooncakes 公开地址解包后核对了 10 份许可文件，并在一个全新项目中使用 `moon add mik1e80/moonharness@0.1.1` 安装，导入模块和执行依赖图冒烟测试均通过。
+
+[GitHub Release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.1) · [Mooncakes](https://mooncakes.io/docs/mik1e80/moonharness%400.1.1) · [标签 CI](https://github.com/mik1e80/moonharness/actions/runs/47735517768)
