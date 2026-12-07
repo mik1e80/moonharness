@@ -26,3 +26,7 @@ GitHub Release 和 Mooncakes 使用发布提交 [`fd48a3b`](https://github.com/m
 | 发布文件完整性 | GitHub Release 的二进制包、源码 ZIP 和校验文件上传后已核对 SHA-256。[发布记录](RELEASE.md) |
 
 验收时仅运行了定向静态检查、原生构建及两个新增示例。本文汇总已有证据。核心 MoonBit 实现约 1,302 行，不含测试、示例、空行和注释，低于活动的参考规模。活动说明将代码量列为参考指标。[活动说明](https://bxup9uklfcb.feishu.cn/wiki/KNrVwEVFziPHiGkQtwhc6w3gndd)
+
+## v0.1.0 分发核查更正
+
+原验收覆盖功能、开源许可证和发布链接，遗漏了对下载包内嵌第三方代码许可的检查。旧 Linux 二进制以及核实存在相同遗漏的 CI 候选包已撤下。功能验收记录保留，分发整改证据见 [COMPLIANCE_AUDIT.md](COMPLIANCE_AUDIT.md)。

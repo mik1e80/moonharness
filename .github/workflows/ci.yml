@@ -62,28 +62,6 @@ jobs:
         run: moon run --target native tests/reliability -- --check-proc --stress
       - name: Verify CLI startup plan
         run: moon run --target native cmd/moonharness -- plan --config examples/multi-service/config.json
-      - name: Build and package the Linux release candidate
-        if: runner.os == 'Linux' && github.event_name == 'push'
-        run: |
-          moon build --target native --release cmd/moonharness
-          _build/native/release/build/cmd/moonharness/moonharness.exe run --config examples/multi-service/config.json -- _build/native/debug/build/examples/fixture/fixture.exe smoke
-          moon package
-          candidate_dir=$(mktemp -d)
-          unzip -q _build/publish/mik1e80-moonharness-*.zip -d "$candidate_dir"
-          test -f "$candidate_dir/runtime/process_group.c"
-          (cd "$candidate_dir" && moon check --target native --deny-warn)
-          sha256sum _build/native/release/build/cmd/moonharness/moonharness.exe _build/publish/mik1e80-moonharness-*.zip > SHA256SUMS.txt
-      - name: Archive the Linux release candidate
-        if: runner.os == 'Linux' && github.event_name == 'push'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: moonharness-linux-x86_64-candidate
-          path: |
-            _build/native/release/build/cmd/moonharness/moonharness.exe
-            _build/publish/mik1e80-moonharness-*.zip
-            LICENSE
-            SHA256SUMS.txt
-          if-no-files-found: error
       - name: Archive integration reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

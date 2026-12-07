@@ -1,0 +1,63 @@
+name: Audited Linux release candidate
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - codex/moonharness-v0.1.1-license
+      - codex/moonharness-v0.2-reliability
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-and-binary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      MOONBIT_NEW_NATIVE: '0'
+      MOON_CC: /usr/bin/gcc-13
+      CC: /usr/bin/gcc-13
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install the audited toolchain
+        shell: bash
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- 1.0.0-rc1+3c0520448
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Verify license originals and resolved dependencies
+        shell: bash
+        run: |
+          moon update
+          moon check --target native --deny-warn
+          moon run --target native scripts/release.mbtx -- toolchain "$HOME/.moon"
+          moon run --target native scripts/release.mbtx -- self-test
+      - name: Build the executable and source archive
+        shell: bash
+        run: |
+          moon build --target native examples/fixture
+          moon build --target native --release --verbose cmd/moonharness
+          _build/native/release/build/cmd/moonharness/moonharness.exe run --config examples/multi-service/config.json -- _build/native/debug/build/examples/fixture/fixture.exe smoke
+          moon package
+      - name: Check the distributed tarball and module ZIP
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\([0-9.]*\)"$/\1/p' moon.mod)
+          test -n "$version"
+          moon run --target native scripts/release.mbtx -- pack "$HOME/.moon" "$version"
+          (cd dist && sha256sum --check SHA256SUMS)
+      - name: Upload complete archives only
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: moonharness-linux-x86_64-audited
+          path: |
+            dist/moonharness-v*-linux-x86_64.tar.gz
+            dist/mik1e80-moonharness-*.zip
+            dist/SHA256SUMS
+          if-no-files-found: error
