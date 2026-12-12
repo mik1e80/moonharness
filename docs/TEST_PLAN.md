@@ -7,6 +7,7 @@ moon check --target native --deny-warn
 moon fmt --check
 moon test --target wasm-gc --package mik1e80/moonharness --file graph_test.mbt
 moon build --target native cmd/moonharness examples/fixture
+moon test --target native --package mik1e80/moonharness/cmd/moonharness --file report_wbtest.mbt
 moon run --target native tests/e2e
 ```
 
@@ -18,7 +19,7 @@ moon run --target native tests/e2e
 | 就绪超时 | 记录 storage/readiness，已启动服务退出 |
 | 运行中崩溃 | 场景被回收，记录 storage 非零退出 |
 
-Windows Native 已完成这组本地验证。GitHub Actions 在 Linux 运行同一组关键验证并归档 JSON 报告。当前验证范围未包含压力循环、异常断电和由程序主动脱离进程组的情况。
+Windows Native 已完成这组本地验证。GitHub Actions 在 Linux 运行同一组关键验证并归档 JSON 报告。验证范围不包括异常断电和由程序主动脱离进程组的情况。
 
 Linux 进程组专项验证：
 
@@ -36,4 +37,4 @@ moon test --target native --package mik1e80/moonharness/runtime --file artifacts
 moon run --target native tests/reliability -- --check-proc
 ```
 
-[发布提交的 Linux CI](https://github.com/mik1e80/moonharness/actions/runs/46644603790) 已通过上述关键检查，并归档三服务及进程组验证的 JSON 报告。[可运行示例](../examples/README.md) 提供单服务、三服务和故障回滚的命令，其中单服务和故障回滚已在 Windows Native 上分别验证预期退出状态、根因、阻断和回收。
+[v0.1.0 的 Linux CI](https://github.com/mik1e80/moonharness/actions/runs/46644603790) 通过了首版检查，未包含 v0.1.2 新增的报告选择测试。该次运行归档三服务及进程组验证的 JSON 报告。[可运行示例](../examples/README.md) 提供单服务、三服务和故障回滚的命令，其中单服务和故障回滚已在 Windows Native 上分别验证预期退出状态、根因、阻断和回收。
