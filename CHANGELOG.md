@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- Select the most recently modified completed report for `report --latest`. Ignore incomplete runs and break timestamp ties by descending path.
+- Cover report selection in native CI and replace withdrawn download links in the acceptance guide.
+
 ## 0.1.1
 
 - Add the complete upstream notices, including Go BSD-3-Clause, to release and module archives.
