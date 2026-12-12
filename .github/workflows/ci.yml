@@ -25,6 +25,8 @@ jobs:
           moon build --target native cmd/moonharness examples/fixture
       - name: Check graph and configuration
         run: moon test --target wasm-gc --package mik1e80/moonharness --file graph_test.mbt
+      - name: Check latest completed report selection
+        run: moon test --target native --package mik1e80/moonharness/cmd/moonharness --file report_wbtest.mbt
       - name: Run native integration cases
         run: moon run --target native tests/e2e
       - name: Verify Linux group cleanup

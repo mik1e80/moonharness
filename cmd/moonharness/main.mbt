@@ -34,10 +34,10 @@ async fn read_config(path : String) -> @harness.Config {
 }
 
 ///|
-async fn latest_report() -> String {
-  let entries = @fs.readdir(".moonharness", sort=true)
-  for name in entries.rev() {
-    let directory = ".moonharness/\{name}"
+async fn latest_report(root~ : String = ".moonharness") -> String {
+  let mut latest : (Int64, Int32, String)? = None
+  for name in @fs.readdir(root) {
+    let directory = "\{root}/\{name}"
     let kind = Some(@fs.kind(directory, follow_symlink=false)) catch {
       _ => None
     }
@@ -45,10 +45,28 @@ async fn latest_report() -> String {
     let path = directory + "/report.json"
     if (Some(@fs.kind(path, follow_symlink=false)) catch { _ => None })
       is Some(Regular) {
-      return path
+      // Run names encode the start, not the completion time. A report may
+      // disappear between directory enumeration and opening the file.
+      let timestamp = try {
+        let file = @fs.open(path, mode=ReadOnly)
+        defer file.close()
+        Some(file.mtime())
+      } catch {
+        _ => None
+      }
+      if timestamp is Some((seconds, nanos)) {
+        let candidate = (seconds, nanos, path)
+        if latest is Some(previous) && previous >= candidate {
+          continue
+        }
+        latest = Some(candidate)
+      }
     }
   }
-  fail("no completed run report")
+  match latest {
+    Some((_, _, path)) => path
+    None => fail("no completed run report")
+  }
 }
 
 ///|
