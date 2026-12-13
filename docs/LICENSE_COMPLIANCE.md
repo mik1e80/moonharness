@@ -7,3 +7,5 @@ The release workflow compares the installed Core license and NOTICE, the officia
 The pinned Linux build uses the host GCC driver. The distribution includes the GCC runtime terms, MoonBit toolchain credits and musl attribution. Dynamic libraries recorded by ELF inspection and the util-linux setsid executable are host requirements. The workflow does not package system libraries or compiler executables.
 
 Symbol names recorded by the build corroborate provenance when available. The toolchain, source notices and link inspection also matter because optimized binaries can omit names. Update the inventory and its evidence whenever the toolchain, module dependencies, C stubs or target platform change.
+
+The release verifier pins the reviewed inventory, root NOTICE and attribution index, including both supported Git line endings for the index. Review changes against upstream originals before updating these pins in scripts/release.mbtx. The module must declare Apache-2.0 for MoonHarness source. Third-party works retain their own terms. The SPDX file entry includes SHA1 for interoperability and SHA256 for verification. Public archive checks continue to use SHA256.
