@@ -2,7 +2,7 @@
 extern "c" fn exit_process(code : Int32) = "exit"
 
 ///|
-const Usage = "Usage: moonharness validate|plan --config FILE\n       moonharness run --config FILE [--inherit-env NAMES] [--redact-env NAMES] [-- PROGRAM [ARG ...]]\n       moonharness run --config FILE --scenarios FILE\n       moonharness report --latest|FILE\n       moonharness report --junit FILE\n       moonharness report --compare BEFORE AFTER\n       moonharness prune --keep COUNT [--apply]"
+const Usage = "Usage: moonharness validate|plan --config FILE\n       moonharness run --config FILE [--inherit-env NAMES] [--redact-env NAMES] [-- PROGRAM [ARG ...]]\n       moonharness run --config FILE [--inherit-env NAMES] [--redact-env NAMES] --scenarios FILE\n       moonharness report --latest|FILE\n       moonharness report --junit FILE\n       moonharness report --compare BEFORE AFTER\n       moonharness prune --keep COUNT [--apply]"
 
 ///|
 async fn read_config(path : String) -> @harness.Config {
@@ -127,23 +127,19 @@ async fn command(args : ArrayView[String]) -> Int32 {
       println(result.stringify())
       0
     }
-    ["run", "--config", path, "--scenarios", scenarios] =>
-      run_scenarios(read_config(path), read_scenarios(scenarios))
     ["run", "--config", path, .. tail] => {
-      let (scenario, allowlist, secrets) = run_options(tail, None, [])
-      let (report, report_path) = @runtime.run(
-        read_config(path),
-        scenario,
-        reap_orphans=true,
-        env_allowlist?=allowlist,
-        redact_logs=secrets,
-      )
-      println(report_path)
-      if report.success {
-        0
-      } else {
-        1
+      let options = run_options(tail)
+      let config = read_config(path)
+      let commands = match options.scenario {
+        Single(command) => [command]
+        Batch(file) => read_scenarios(file)
       }
+      run_scenarios(
+        config,
+        commands,
+        env_allowlist=options.allowlist,
+        redact_logs=options.secrets,
+      )
     }
     _ => fail(Usage)
   }

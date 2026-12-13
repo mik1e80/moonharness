@@ -1,4 +1,45 @@
 ///|
+async test "dynamic readiness port accepts LF and CRLF but rejects malformed text" {
+  let root = @fs.tmpdir(prefix="moonharness-ready-port-")
+  defer @fs.rmdir(root, recursive=true)
+  let path = root + "/service.port"
+  for text in ["65535", "65535\n", "65535\r\n"] {
+    @fs.write_file(path, text)
+    assert_eq(read_ready_port(path), 65535)
+  }
+  for text in ["", "\r\n", "0", "65536", "45\r", "45\n\n", "45\r\n6", " 45"] {
+    @fs.write_file(path, text)
+    let rejected = try {
+      ignore(read_ready_port(path))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(rejected)
+  }
+}
+
+///|
+async test "invalid scenario commands are rejected before creating a run directory" {
+  let root = @fs.tmpdir(prefix="moonharness-invalid-scenario-")
+  defer @fs.rmdir(root, recursive=true)
+  let output = root + "/runs"
+  let config = @harness.parse_config(
+    "{\"version\":1,\"services\":[{\"name\":\"worker\",\"program\":\"unused\"}]}",
+  )
+  for command in [[""], ["unused", "bad\u0000argument"]] {
+    let rejected = try {
+      ignore(run(config, command, output_root=output))
+      false
+    } catch {
+      error => "\{error}".contains("invalid scenario command argument")
+    }
+    assert_true(rejected)
+    assert_false(@fs.exists(output))
+  }
+}
+
+///|
 async test "a listening readiness endpoint is rejected before service startup" {
   let listener = @socket.TcpServer(@socket.Addr::parse("127.0.0.1:0"))
   defer listener.close()

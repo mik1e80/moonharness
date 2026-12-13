@@ -71,6 +71,33 @@ test "scenario lists keep arguments literal and reject empty commands" {
 }
 
 ///|
+test "batch commands accept the same environment options as single commands" {
+  let options = run_options(
+    [
+      "--inherit-env", "PATH,SYSTEMROOT", "--scenarios", "commands.json", "--redact-env",
+      "",
+    ][:],
+  )
+  assert_true(options.scenario is Batch("commands.json"))
+  assert_eq(options.allowlist, Some(["PATH", "SYSTEMROOT"]))
+  assert_eq(options.secrets, [])
+  for
+    args in [
+      ["--scenarios", "one.json", "--", "fixture"],
+      ["--scenarios", "one.json", "--scenarios", "two.json"],
+      ["--redact-env", "A,,B"],
+    ] {
+    let rejected = try {
+      ignore(run_options(args[:]))
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(rejected)
+  }
+}
+
+///|
 test "comparison highlights success and failure phase changes" {
   let before : Json = { "version": 1, "run_id": "before", "success": true }
   let after : Json = {

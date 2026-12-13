@@ -5,18 +5,29 @@ async fn read_ready_port(path : String) -> Int32 {
   }
   let file = @fs.open(path, mode=ReadOnly)
   defer file.close()
-  let buffer = FixedArray::make(8, b'\x00')
-  let size = file.read_at(buffer, position=0L)
-  guard size > 0 && size < buffer.length() else {
+  guard file.kind() is Regular else {
+    fail("readiness port announcement must be a regular file")
+  }
+  let size = file.size()
+  guard size >= 1L && size <= 7L else {
+    fail("expected a decimal readiness port")
+  }
+  let bytes = file.read_exactly_at(size.to_int(), position=0L)
+  let length = bytes.length()
+  let digits = if bytes[length - 1] != b'\n' {
+    length
+  } else if length >= 2 && bytes[length - 2] == b'\r' {
+    length - 2
+  } else {
+    length - 1
+  }
+  guard digits >= 1 && digits <= 5 else {
     fail("expected a decimal readiness port")
   }
   let mut port = 0
-  for i in 0..<size {
-    let byte = buffer[i]
-    if byte == b'\n' && i == size - 1 {
-      break
-    }
-    guard byte >= b'0' && byte <= b'9' && i < 5 else {
+  for i in 0..<digits {
+    let byte = bytes[i]
+    guard byte >= b'0' && byte <= b'9' else {
       fail("expected a decimal readiness port")
     }
     port = port * 10 + byte.to_int() - b'0'.to_int()

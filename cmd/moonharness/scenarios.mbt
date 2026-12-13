@@ -41,10 +41,18 @@ async fn read_scenarios(path : String) -> Array[Array[String]] {
 async fn run_scenarios(
   config : @harness.Config,
   commands : Array[Array[String]],
+  env_allowlist~ : Array[String]?,
+  redact_logs~ : Array[String],
 ) -> Int32 {
   let mut successful = true
   for command in commands {
-    let (report, path) = @runtime.run(config, command, reap_orphans=true)
+    let (report, path) = @runtime.run(
+      config,
+      command,
+      reap_orphans=true,
+      env_allowlist?,
+      redact_logs~,
+    )
     println(path)
     if !report.success {
       successful = false
