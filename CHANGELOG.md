@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3 (unreleased)
+
+- Diagnose outstanding startup attempts, blocked descendants and queued services on global timeout.
+- Validate typed inputs before starting a session, reject duplicate fixed endpoints and snapshot mutable arguments.
+- Keep draining process pipes after a log write error.
+- Check reviewed license metadata and notices and include both SHA1 and SHA256 file checksums in the SPDX document.
+
 ## 0.1.2
 
 - Select the most recently modified completed report for `report --latest`. Ignore incomplete runs and break timestamp ties by descending path.

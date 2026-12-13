@@ -14,7 +14,19 @@ async fn capture(input : @process.ReadFromProcess, output : @fs.File) -> Bool {
   while input.read_some(max_len=8192) is Some(chunk) {
     let size = (LogLimit - kept).min(chunk.length())
     if size > 0 {
-      output.write_at(chunk[:size], position=kept.to_int64())
+      let written = try {
+        output.write_at(chunk[:size], position=kept.to_int64())
+        true
+      } catch {
+        _ => false
+      }
+      if !written {
+        // Drain the pipe so that disk errors cannot stall the child.
+        while input.read_some(max_len=8192) is Some(_) {
+          ()
+        }
+        fail("captured log write failed")
+      }
       kept += size
     }
     if size < chunk.length() {

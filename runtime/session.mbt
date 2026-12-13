@@ -62,13 +62,14 @@ async fn Session::startup(
     }
     let remaining = deadline - @async.now()
     if remaining <= 0 {
-      return Some(
-        session_failure("startup", "session startup deadline exceeded"),
-      )
+      return Some(startup_timeout(self.graph, self.events))
     }
     for i in schedule.dispatch() {
       let service = self.config.services[i]
-      let left = (deadline - @async.now()).max(1L).to_int()
+      let left = (deadline - @async.now()).to_int()
+      if left <= 0 {
+        return Some(startup_timeout(self.graph, self.events))
+      }
       let prefix = "\{self.directory}/service-\{service.name}"
       record(self.events, "service_starting", service=service.name)
       let child = @async.with_timeout_opt(left, () => {
@@ -98,14 +99,7 @@ async fn Session::startup(
           )
       }
       guard child is Some(_) else {
-        return Some(
-          service_failure(
-            self.graph,
-            service.name,
-            "spawn",
-            "startup deadline exceeded",
-          ),
-        )
+        return Some(startup_timeout(self.graph, self.events))
       }
 
       self.probes[i] = Some(
@@ -268,7 +262,23 @@ pub async fn run(
   output_root~ : String = ".moonharness",
   reap_orphans~ : Bool = false,
 ) -> (RunReport, String) {
-  let graph = @harness.Graph::build(config.services)
+  let config = {
+    ..config,
+    services: config.services.map(fn(service) {
+      {
+        ..service,
+        args: service.args.copy(),
+        depends_on: service.depends_on.copy(),
+      }
+    }),
+  }
+  let command = command.copy()
+  for index, argument in command {
+    guard !argument.contains("\u0000") && (index != 0 || !argument.is_empty()) else {
+      fail("invalid scenario command argument at index \{index}")
+    }
+  }
+  let graph = config.validate()
   if reap_orphans {
     enable_orphan_reaping()
   }

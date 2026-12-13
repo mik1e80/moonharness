@@ -61,6 +61,12 @@ async fn Session::service_snapshot(self : Session, report : RunReport) -> Json {
         }
       }
     }
+    if events.any(event => event.event == "startup_timed_out") {
+      fields["startup_timed_out"] = Json(true)
+      if status != "cleanup_failed" {
+        status = "timed_out"
+      }
+    }
     if self.children[index] is Some(child) {
       fields["pid"] = Json(child.process.pid)
     }
