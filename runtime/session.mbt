@@ -96,13 +96,14 @@ async fn Session::startup(
     }
     let remaining = deadline - @async.now()
     if remaining <= 0 {
-      return Some(
-        session_failure("startup", "session startup deadline exceeded"),
-      )
+      return Some(startup_timeout(self.graph, self.events))
     }
     for i in schedule.dispatch() {
       let service = self.config.services[i]
-      let budget = (deadline - @async.now()).max(1L).to_int()
+      let budget = (deadline - @async.now()).to_int()
+      if budget <= 0 {
+        return Some(startup_timeout(self.graph, self.events))
+      }
       let check = self.readiness_checks.get(service.name)
       if check is None &&
         occupied_endpoint(service.ready, budget) is Some(endpoint) {
@@ -121,7 +122,7 @@ async fn Session::startup(
       let left = (deadline - @async.now()).to_int()
       if left <= 0 {
         return Some(
-          session_failure("startup", "session startup deadline exceeded"),
+          startup_timeout(self.graph, self.events, active=service.name),
         )
       }
       let prefix = "\{self.directory}/service-\{service.name}"
@@ -167,6 +168,9 @@ async fn Session::startup(
           )
       }
       guard child is Some(child) else {
+        if spawn_budget == left {
+          return Some(startup_timeout(self.graph, self.events))
+        }
         return Some(
           service_failure(
             self.graph,
@@ -193,13 +197,10 @@ async fn Session::startup(
         self.changes.get()
       })
       guard changed is Some(_) else {
-        return Some(
-          self
-          .crashed("startup")
-          .unwrap_or(
-            session_failure("startup", "session startup deadline exceeded"),
-          ),
-        )
+        if self.crashed("startup") is Some(failure) {
+          return Some(failure)
+        }
+        return Some(startup_timeout(self.graph, self.events))
       }
     }
   }
@@ -438,6 +439,11 @@ pub async fn run(
     }),
   }
   let command = command.copy()
+  for index, argument in command {
+    guard !argument.contains("\u0000") && (index != 0 || !argument.is_empty()) else {
+      fail("invalid scenario command argument at index \{index}")
+    }
+  }
   let graph = config.validate()
   let inherited = env_allowlist.map(names => inherited_environment(names))
   let service_environment = checked_environment(graph, service_environment)

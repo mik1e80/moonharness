@@ -169,6 +169,45 @@ async fn verify_cases() -> Unit {
   assert_true(cause.exit_code is Some(code) && code != 0)
   assert_reaped(config, crashed)
   println("PASS running dependency crash stops scenario and other services")
+
+  let deadline = @harness.parse_config(
+    (
+      #|{"version":1,"limits":{"max_parallel":1,"startup_timeout_ms":1200},"services":[
+      #|{"name":"auth","program":"x","args":["idle"],"ready":{"kind":"tcp","port":1,"timeout_ms":5000}},
+      #|{"name":"queued","program":"x","args":["idle"]},
+      #|{"name":"api","program":"x","depends_on":["auth"]},
+      #|{"name":"ui","program":"x","depends_on":["api"]}]}
+    ),
+  )
+  let (expired, report_path) = @runtime.run(
+    {
+      ..deadline,
+      services: deadline.services.map(service => { ..service, program, }),
+    },
+    [],
+  )
+  guard expired.failure is Some(cause) else { fail("expected global timeout") }
+  assert_eq(cause.phase, "startup")
+  assert_eq(cause.service, Some("auth"))
+  assert_eq(cause.affected, ["api", "ui"])
+  let folder = report_path[:report_path.length() - "/report.json".length()].to_owned()
+  let states = @json.parse(@fs.read_file(folder + "/services.json").text())
+  assert_true(
+    states
+    is {
+      "services": [
+        { "status": "timed_out", .. },
+        { "status": "not_started", .. },
+        { "status": "blocked", .. },
+        { "status": "blocked", .. },
+      ],
+      ..
+    },
+  )
+  assert_false(@fs.exists(folder + "/fixture"))
+  println(
+    "PASS global deadline records blocked descendants and preserves queued services",
+  )
 }
 
 ///|

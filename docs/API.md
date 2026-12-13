@@ -13,6 +13,12 @@ Typed configurations can use Config::validate to obtain a checked Graph. The run
 
 The [report schema](report.schema.json) describes report.json. Version 1 reports retain success and the primary failure, and new reports also expose execution_success, cleanup_success, cleanup_errors and artifact_errors. Reports also include structured readiness diagnostics with the attempt count, last error class and most recent HTTP status when available. The services.json snapshot retains status and adds independent execution, cleanup and log status and transition timestamps. Affected or blocked services include the path from the failed dependency. Artifact publication errors still raise. Such runs may have no report.json.
 
-The runtime accepts `env_allowlist` to restrict inherited variables, `service_environment` for per-service overrides and `redact_logs` for literal UTF-8 values to mask in captured stdout and stderr. In the CLI, `--inherit-env NAME,NAME` selects inherited variables and `--redact-env NAME,NAME` masks the corresponding values. The redaction filter detects values spanning reads and only processes captured logs.
+The runtime accepts `env_allowlist` to restrict inherited variables, `service_environment` for per-service overrides and `redact_logs` for literal UTF-8 values to mask in captured stdout and stderr. In the CLI, `--inherit-env NAME,NAME` selects inherited variables and `--redact-env NAME,NAME` masks the corresponding values. Both flags apply to all runs when used with `--scenarios FILE`. The redaction filter detects values spanning reads and only processes captured logs.
 
 Embedded callers can supply `readiness_checks` callbacks by service name. A callback receives the current run ID and replaces the configured transport probe. A raised error retries until the configured readiness deadline, with a ten-second default for an `Alive` service. `service_spawn_timeouts_ms` can restrict each service's startup operation within the global startup deadline.
+
+## Startup deadlines
+
+If the global startup deadline expires, each outstanding startup attempt gets a `startup_timed_out` event and a flag in services.json. A single outstanding service is named in failure.service. Multiple simultaneous attempts have no unique root. The affected list includes their transitive dependents once in plan order. Independent services waiting for a slot remain not_started. Cleanup errors take precedence over the timed_out status.
+
+The embedded runtime snapshots service arguments and dependencies, validates typed configurations and rejects empty scenario executables and NUL arguments before creating a session. Fixed readiness endpoints must be unique.

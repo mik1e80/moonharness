@@ -58,3 +58,35 @@ async test "log capture drains after a write failure" {
   })
   assert_eq(status, 0)
 }
+
+///|
+test "startup deadline separates active roots from queued and shared descendants" {
+  let input =
+    #|{"version":1,"services":[
+    #|{"name":"ui","program":"x","depends_on":["api"]},
+    #|{"name":"a","program":"x"},{"name":"b","program":"x"},
+    #|{"name":"api","program":"x","depends_on":["a","b"]},
+    #|{"name":"queued","program":"x"},{"name":"ready","program":"x"}]}
+  let graph = @harness.Graph::build(@harness.parse_config(input).services)
+  let events = []
+  for name in ["a", "ready"] {
+    record(events, "service_starting", service=name)
+  }
+  record(events, "service_ready", service="ready")
+  let one = startup_timeout(graph, events.copy())
+  assert_eq(one.service, Some("a"))
+  assert_eq(one.affected, ["api", "ui"])
+  let both = startup_timeout(graph, events, active="b")
+  assert_eq(both.service, None)
+  assert_eq(both.affected, ["api", "ui"])
+  assert_eq(
+    events.filter_map(e => {
+      if e.event == "startup_timed_out" {
+        e.service
+      } else {
+        None
+      }
+    }),
+    ["a", "b"],
+  )
+}
