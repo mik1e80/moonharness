@@ -114,6 +114,15 @@ async fn verify(root : String, manifest : Json) -> Unit {
       fail("required attribution missing: \{name}")
     }
   }
+  // Accept the two Git checkout line endings for the Markdown index.
+  let index_hash = sha256(root + "/THIRD_PARTY_NOTICES.md")
+  guard [
+      "8533534812c0a99e46ff318887245b0b1c3e2ff7a68700bb954b7f3d0cb063e3",
+      "adaa16f5e1e3a3413b889ea508fde7ad946f2b120e3c39a8dcde8d9aed851ff4",
+    ].contains(index_hash) &&
+    sha256(root + "/NOTICE") == "44a00d0e551f61ff08d0d0c706ed2a9f6f1be87f60d201a3eedb058740a694e4" else {
+    fail("attribution text differs from the reviewed originals")
+  }
   let notice = @fs.read_file(root + "/NOTICE").text()
   guard notice.has_suffix(
       @fs.read_file(root + "/licenses/moonbit-core/NOTICE").text(),
@@ -124,7 +133,8 @@ async fn verify(root : String, manifest : Json) -> Unit {
   let declaration = @fs.read_file(root + "/moon.mod")
     .text()
     .replace_all(old="\r", new="")
-  guard declaration.split("import {").to_array() is [_, imports] &&
+  guard declaration.split("\n").filter(line => line.trim().has_prefix("license ")).to_array() is ["license = \"Apache-2.0\""] &&
+    declaration.split("import {").to_array() is [_, imports] &&
     imports.trim().to_owned() == "\"moonbitlang/async@0.22.1\",\n}" else {
     fail("module dependency list differs from audited Async 0.22.1")
   }
@@ -249,6 +259,8 @@ async fn pack(toolchain : String, manifest : Json, version : String) -> Unit {
     .map(line => line.to_owned())
     .collect()
   let exe_hash = sha256(exe)
+  let sha1 = command("sha1sum", ["--", exe]).split(" ").to_array()[0].to_owned()
+  guard sha1.length() == 40 else { fail("invalid SPDX SHA1 checksum") }
   let build : Json = {
     "version": Json(version),
     "git_revision": Json(revision),
@@ -290,7 +302,7 @@ async fn pack(toolchain : String, manifest : Json, version : String) -> Unit {
   @fs.write_file(assembled + "/BUILD_INFO.json", build.stringify(indent=2))
   @fs.write_file(
     assembled + "/SBOM.spdx.json",
-    make_sbom(version, revision, exe_hash, components).stringify(indent=2),
+    make_sbom(version, revision, exe_hash, sha1, components).stringify(indent=2),
   )
   ensure_directory(root + "/dist")
   let artifact = root + "/dist/" + bundle + ".tar.gz"
@@ -332,6 +344,7 @@ async fn make_sbom(
   version : String,
   revision : String,
   binary : String,
+  sha1 : String,
   components : Array[Json],
 ) -> Json {
   let packages : Array[Json] = [
@@ -419,7 +432,10 @@ async fn make_sbom(
       {
         "SPDXID": "SPDXRef-Binary",
         "fileName": "./moonharness",
-        "checksums": [{ "algorithm": "SHA256", "checksumValue": Json(binary) }],
+        "checksums": [
+          { "algorithm": "SHA1", "checksumValue": Json(sha1) },
+          { "algorithm": "SHA256", "checksumValue": Json(binary) },
+        ],
         "licenseConcluded": "NOASSERTION",
         "copyrightText": "NOASSERTION",
       },
@@ -465,12 +481,14 @@ async fn self_test(manifest : Json) -> Unit {
     must_reject(root, manifest, "missing " + path)
     copy_file(path, root + "/" + path)
   }
-  for path in ["licenses/go/LICENSE", "licenses/moonbit-core/NOTICE", "NOTICE"] {
+  for path in ["licenses/go/LICENSE", "licenses/moonbit-core/NOTICE", "NOTICE", "THIRD_PARTY_NOTICES.md"] {
     @fs.write_file(root + "/" + path, "truncated notice")
     must_reject(root, manifest, "changed " + path)
     copy_file(path, root + "/" + path)
   }
   let declaration = @fs.read_file("moon.mod").text()
+  @fs.write_file(root + "/moon.mod", declaration.replace_all(old="Apache-2.0", new="MIT"))
+  must_reject(root, manifest, "inconsistent project license")
   @fs.write_file(
     root + "/moon.mod",
     declaration.replace_all(old="0.22.1", new="0.22.2"),
@@ -488,6 +506,10 @@ async fn self_test(manifest : Json) -> Unit {
 
 ///|
 async fn main {
+  // Pin the reviewed license expressions and component-to-file associations.
+  guard sha256("licenses/manifest.json") == "65694fd6a83fcf68800c4d0a62f5f786cdfee38205b6a75920db572733d294a1" else {
+    fail("component inventory changed; review before updating its digest")
+  }
   let manifest = @json.parse(@fs.read_file("licenses/manifest.json").text())
   match @env.args()[1:] {
     ["verify"] => {
