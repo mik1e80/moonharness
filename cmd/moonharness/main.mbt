@@ -83,12 +83,12 @@ async fn command(args : ArrayView[String]) -> Int32 {
     }
     ["validate", "--config", path] => {
       let config = read_config(path)
-      ignore(@harness.Graph::build(config.services))
+      ignore(config.validate())
       println("valid")
       0
     }
     ["plan", "--config", path] => {
-      let graph = @harness.Graph::build(read_config(path).services)
+      let graph = read_config(path).validate()
       let result : Json = {
         "layers": Json(graph.layers()),
         "startup_order": Json(graph.startup_order()),

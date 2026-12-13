@@ -212,5 +212,7 @@ pub fn parse_config(input : String) -> Config raise ConfigError {
       ready: readiness(object.get("ready"), "\{path}.ready"),
     }
   })
-  { limits, services, }
+  let config : Config = { limits, services, }
+  validate_values(config)
+  config
 }
