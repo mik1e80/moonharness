@@ -7,7 +7,7 @@ priv struct Session {
   events : Array[Event]
   children : Array[Child?]
   resources : Array[() -> Unit]
-  probes : Array[@async.Task[Bool]?]
+  probes : Array[@async.Task[(Bool, Int64)]?]
   mut scenario : Child?
   mut scenario_exit : Int32?
 }
@@ -32,6 +32,11 @@ fn Session::crashed(self : Session, phase : String) -> Failure? raise {
 }
 
 ///|
+fn within_startup_budget(completed : Int64, deadline : Int64) -> Bool {
+  completed <= deadline
+}
+
+///|
 async fn Session::startup(
   self : Session,
   group : @async.TaskGroup[Unit],
@@ -43,7 +48,10 @@ async fn Session::startup(
       return Some(failure)
     }
     for i, task in self.probes {
-      if task is Some(task) && task.try_wait() is Some(ready) {
+      if task is Some(task) && task.try_wait() is Some((ready, completed)) {
+        if !within_startup_budget(completed, deadline) {
+          continue
+        }
         let name = self.config.services[i].name
         if !ready {
           return Some(
@@ -59,6 +67,9 @@ async fn Session::startup(
         schedule.ready(i)
         record(self.events, "service_ready", service=name)
       }
+    }
+    if schedule.complete() {
+      break
     }
     let remaining = deadline - @async.now()
     if remaining <= 0 {
@@ -103,11 +114,22 @@ async fn Session::startup(
       }
 
       self.probes[i] = Some(
-        group.spawn(() => wait_ready(service.ready), no_wait=true),
+        group.spawn(
+          async fn() {
+            let ready = wait_ready(service.ready)
+            (ready, @async.now())
+          },
+          no_wait=true,
+        ),
       )
     }
     if !schedule.complete() {
-      @async.sleep(10)
+      let left = deadline - @async.now()
+      if left > 0 {
+        @async.sleep(left.min(10L).to_int())
+      } else {
+        @async.pause()
+      }
     }
   }
   self.crashed("startup")

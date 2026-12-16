@@ -130,6 +130,27 @@ async fn verify_cases() -> Unit {
   assert_reaped(crashed)
   println("PASS running dependency crash stops scenario and other services")
 
+  for budget in [5, 10, 25] {
+    let one = {
+      ..config.services[0],
+      name: "one",
+      depends_on: [],
+      args: ["idle"],
+      ready: Alive,
+    }
+    let limited : @harness.Config = {
+      services: [one],
+      limits: { ..config.limits, startup_timeout_ms: budget, },
+    }
+    let (brief, _) = @runtime.run(limited, [])
+    let ready = brief.events.any(event => event.event == "service_ready")
+    assert_eq(ready, brief.success)
+    if brief.failure is Some(failure) {
+      assert_eq(failure.phase, "startup")
+      assert_eq(failure.service, Some("one"))
+    }
+  }
+  println("PASS short budgets never contradict a ready event")
   let deadline = @harness.parse_config(
     (
       #|{"version":1,"limits":{"max_parallel":1,"startup_timeout_ms":1200},"services":[
