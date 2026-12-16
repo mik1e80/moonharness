@@ -1,7 +1,6 @@
 ///|
 async test "a report publication failure leaves no regular completion marker" {
-  let directory = ".moonharness/report-write-test-\{@env.now()}"
-  @fs.mkdir(directory, recursive=true)
+  let directory = @fs.tmpdir(prefix="mh-report-write-test-")
   defer @fs.rmdir(directory, recursive=true)
   @fs.mkdir(directory + "/report.json")
   let published = Some(publish_artifact(directory, "report.json", "{}")) catch {
@@ -15,8 +14,7 @@ async test "a report publication failure leaves no regular completion marker" {
 
 ///|
 async test "log capture propagates a write failure" {
-  let directory = ".moonharness/log-write-test-\{@env.now()}"
-  @fs.mkdir(directory, recursive=true)
+  let directory = @fs.tmpdir(prefix="mh-log-write-test-")
   defer @fs.rmdir(directory, recursive=true)
   let output = @fs.open(
     directory + "/log",
@@ -28,16 +26,10 @@ async test "log capture propagates a write failure" {
   defer input.close()
   defer sink.close()
   let status = @async.with_task_group(async fn(group) {
-    let program = if (Some(@fs.kind("/bin/echo")) catch { _ => None })
-      is Some(Regular) {
-      "/bin/echo"
+    let (program, args) = if @async.platform is Windows {
+      ("cmd.exe", ["/d", "/c", "echo hello"])
     } else {
-      "_build/native/debug/build/examples/fixture/fixture.exe"
-    }
-    let args = if program == "/bin/echo" {
-      ["hello"]
-    } else {
-      ["echo", "hello"]
+      ("/bin/echo", ["hello"])
     }
     let process = @process.spawn(group, program, args, stdout=sink)
     let closed = @fs.open(directory + "/log", mode=ReadOnly)

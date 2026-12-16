@@ -22,3 +22,12 @@ async test "latest report follows completion time and skips unfinished runs" {
   @fs.write_file(newest, "{\"success\":false}")
   assert_eq(latest_report(root~), newest)
 }
+
+///|
+test "mtime ties use lexical paths, including unequal lengths" {
+  let a = (1L, 5, "9/report.json")
+  let b = (1L, 5, "10/report.json")
+  assert_true(at_least_as_recent(a, b))
+  assert_false(at_least_as_recent(b, a))
+  assert_false(at_least_as_recent(a, (1L, 6, "0")))
+}

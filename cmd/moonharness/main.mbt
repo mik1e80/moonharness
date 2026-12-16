@@ -2,7 +2,7 @@
 extern "c" fn exit_process(code : Int32) = "exit"
 
 ///|
-const Usage = "Usage: moonharness validate|plan --config FILE\n       moonharness run --config FILE [-- PROGRAM [ARG ...]]\n       moonharness report --latest|FILE"
+const Usage = "Usage: moonharness --version\n       moonharness validate|plan --config FILE\n       moonharness run --config FILE [-- PROGRAM [ARG ...]]\n       moonharness report --latest|FILE"
 
 ///|
 async fn read_config(path : String) -> @harness.Config {
@@ -34,6 +34,27 @@ async fn read_config(path : String) -> @harness.Config {
 }
 
 ///|
+fn at_least_as_recent(
+  a : (Int64, Int32, String),
+  b : (Int64, Int32, String),
+) -> Bool {
+  if a.0 != b.0 {
+    return a.0 > b.0
+  }
+  if a.1 != b.1 {
+    return a.1 > b.1
+  }
+  let left = a.2.to_array()
+  let right = b.2.to_array()
+  for i in 0..<left.length().min(right.length()) {
+    if left[i] != right[i] {
+      return left[i] > right[i]
+    }
+  }
+  left.length() >= right.length()
+}
+
+///|
 async fn latest_report(root~ : String = ".moonharness") -> String {
   let mut latest : (Int64, Int32, String)? = None
   for name in @fs.readdir(root) {
@@ -56,7 +77,7 @@ async fn latest_report(root~ : String = ".moonharness") -> String {
       }
       if timestamp is Some((seconds, nanos)) {
         let candidate = (seconds, nanos, path)
-        if latest is Some(previous) && previous >= candidate {
+        if latest is Some(previous) && at_least_as_recent(previous, candidate) {
           continue
         }
         latest = Some(candidate)
@@ -72,6 +93,10 @@ async fn latest_report(root~ : String = ".moonharness") -> String {
 ///|
 async fn command(args : ArrayView[String]) -> Int32 {
   match args {
+    ["--version"] => {
+      println("MoonHarness 0.1.4")
+      0
+    }
     ["--help"] | ["-h"] => {
       println(Usage)
       0

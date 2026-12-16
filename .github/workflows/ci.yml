@@ -25,14 +25,22 @@ jobs:
           moon build --target native cmd/moonharness examples/fixture
       - name: Check graph and configuration
         run: moon test --target wasm-gc --package mik1e80/moonharness --file graph_test.mbt
-      - name: Check latest completed report selection
-        run: moon test --target native --package mik1e80/moonharness/cmd/moonharness --file report_wbtest.mbt
+      - name: Native tests before any run artifacts exist
+        run: |
+          test ! -e .moonharness
+          if grep -q "^00000000000000000000000000000001 " /proc/net/if_inet6; then
+            export MOONHARNESS_REQUIRE_IPV6=1
+          else
+            echo "::notice::SKIP IPv6 if no loopback listener can bind"
+          fi
+          moon test --target native
+          test ! -e .moonharness
+          version=$(sed -n 's/^version = "\([0-9.]*\)"$/\1/p' moon.mod)
+          test "$(_build/native/debug/build/cmd/moonharness/moonharness.exe --version)" = "MoonHarness $version"
       - name: Run native integration cases
         run: moon run --target native tests/e2e
       - name: Verify Linux group cleanup
         run: moon run --target native tests/process_group
-      - name: Check artifact write errors
-        run: moon test --target native --package mik1e80/moonharness/runtime --file artifacts_wbtest.mbt
       - name: Verify 100 repeated lifecycle rounds
         run: moon run --target native tests/reliability -- --check-proc
       - name: Verify CLI startup plan

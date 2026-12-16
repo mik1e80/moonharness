@@ -1,6 +1,6 @@
 name = "mik1e80/moonharness"
 
-version = "0.1.3"
+version = "0.1.4"
 
 repository = "https://github.com/mik1e80/moonharness"
 
