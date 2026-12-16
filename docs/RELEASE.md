@@ -12,7 +12,7 @@
 
 The [local workspace instructions](../README.md) use the published module ZIP. The verified Mooncakes install targets 0.1.1 (fdb13e7). Use the checksums above for the original assets. Repackaging v0.1.3 at a later time can change archive hashes.
 
-The 0.1.4 workflow uses the commit timestamp for SPDX and archive entries, normalizes file permissions and ordering and compares the archives from two separate builds on the same runner. This comparison covers the pinned toolchain and build environment only.
+The 0.1.4 workflow uses the commit timestamp for SPDX and archive entries, normalizes file permissions and ordering and compares the archives from two clean clones built at the same absolute path on one runner. The absolute build path is an input. Moving the checkout changed the Native executable in the initial comparison. This check covers the pinned toolchain and fixed build environment only.
 
 ## v0.1.2 on GitHub
 

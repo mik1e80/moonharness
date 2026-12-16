@@ -38,35 +38,38 @@ jobs:
           moon check --target native --deny-warn
           moon run --target native scripts/release.mbtx -- toolchain "$HOME/.moon"
           moon run --target native scripts/release.mbtx -- self-test
-      - name: Build the executable and source archive
-        shell: bash
-        run: |
-          moon build --target native examples/fixture
-          moon build --target native --release --verbose cmd/moonharness
-          _build/native/release/build/cmd/moonharness/moonharness.exe run --config examples/basic/config.json -- _build/native/debug/build/examples/fixture/fixture.exe echo smoke
-          moon package
-      - name: Check the distributed tarball and module ZIP
+      - name: Build twice from clean clones and compare archives
         shell: bash
         run: |
           version=$(sed -n 's/^version = "\([0-9.]*\)"$/\1/p' moon.mod)
           test -n "$version"
-          moon run --target native scripts/release.mbtx -- pack "$HOME/.moon" "$version"
-          (cd dist && sha256sum --check SHA256SUMS)
-      - name: Independently rebuild and compare both archives
-        shell: bash
-        run: |
-          original="$PWD/dist"
-          git clone --quiet --no-local "$PWD" "$RUNNER_TEMP/rebuild"
-          cd "$RUNNER_TEMP/rebuild"
-          git checkout --quiet --detach "$GITHUB_SHA"
-          moon check --target native --deny-warn
-          moon build --target native --release cmd/moonharness
-          moon package
-          version=$(sed -n 's/^version = "\([0-9.]*\)"$/\1/p' moon.mod)
-          moon run --target native scripts/release.mbtx -- pack "$HOME/.moon" "$version"
-          cmp "$original/SHA256SUMS" dist/SHA256SUMS
-          cmp "$original/moonharness-v$version-linux-x86_64.tar.gz" "dist/moonharness-v$version-linux-x86_64.tar.gz"
-          cmp "$original/mik1e80-moonharness-$version.zip" "dist/mik1e80-moonharness-$version.zip"
+          # Native builds can embed absolute source paths. Give each fresh
+          # clone the same build path and preserve the first tree separately.
+          build="$RUNNER_TEMP/moonharness-build"
+          for attempt in first second; do
+            git clone --quiet --no-local "$GITHUB_WORKSPACE" "$build"
+            (
+              cd "$build"
+              git checkout --quiet --detach "$GITHUB_SHA"
+              test ! -e _build
+              moon check --target native --deny-warn
+              moon build --target native examples/fixture
+              moon build --target native --release cmd/moonharness
+              cli=_build/native/release/build/cmd/moonharness/moonharness.exe
+              test "$("$cli" --version)" = "MoonHarness $version"
+              "$cli" run --config examples/basic/config.json -- _build/native/debug/build/examples/fixture/fixture.exe echo smoke
+              moon package
+              moon run --target native scripts/release.mbtx -- pack "$HOME/.moon" "$version"
+              (cd dist && sha256sum --check SHA256SUMS)
+            )
+            mv "$build" "$RUNNER_TEMP/moonharness-$attempt"
+          done
+          original="$RUNNER_TEMP/moonharness-first/dist"
+          second="$RUNNER_TEMP/moonharness-second/dist"
+          for file in SHA256SUMS "moonharness-v$version-linux-x86_64.tar.gz" "mik1e80-moonharness-$version.zip"; do
+            cmp "$original/$file" "$second/$file"
+          done
+          cp -r "$original" dist
       - name: Upload complete archives only
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
