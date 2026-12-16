@@ -4,9 +4,17 @@ MoonHarness 是用 MoonBit 编写的多进程集成测试编排引擎。配置�
 
 ## 获取正式版
 
-[GitHub Release v0.1.2](https://github.com/mik1e80/moonharness/releases/tag/v0.1.2)（Linux CLI 和源码） · [Mooncakes 0.1.1](https://mooncakes.io/docs/mik1e80/moonharness%400.1.1)（库） · [交付与验证证据](docs/ACCEPTANCE.md)
+| 用途 | 版本和入口 |
+| --- | --- |
+| Linux x86-64 命令行 | [GitHub Release v0.1.3](https://github.com/mik1e80/moonharness/releases/tag/v0.1.3) · [压缩包](https://github.com/mik1e80/moonharness/releases/download/v0.1.3/moonharness-v0.1.3-linux-x86_64.tar.gz) · [SHA256SUMS](https://github.com/mik1e80/moonharness/releases/download/v0.1.3/SHA256SUMS) |
+| 本地导入 v0.1.3 | [模块源码 ZIP](https://github.com/mik1e80/moonharness/releases/download/v0.1.3/mik1e80-moonharness-0.1.3.zip) · [发布提交 edd5167](https://github.com/mik1e80/moonharness/commit/edd51677859982b739a5c2c80fd1887afbb869ff) |
+| Mooncakes 注册表 | [0.1.1](https://mooncakes.io/docs/mik1e80/moonharness%400.1.1) · [对应提交 fdb13e7](https://github.com/mik1e80/moonharness/commit/fdb13e706a0027d83ae753a0db37ade2173beff7) · `moon add mik1e80/moonharness@0.1.1` |
 
-从 v0.1.2 起，`report --latest` 按已完成的 report.json 文件修改时间选择报告，时间相同时按路径降序选择。要复查指定会话，可运行 `moonharness report <报告路径>`。v0.1.0 和 v0.1.1 可能返回旧报告，建议直接使用 `run` 打印的路径。
+使用源码 ZIP 时，解压到 `source/`，使 `source/moon.mod` 与 `consumer/moon.mod` 分别存在。在两者的父目录写入 `moon.work`，内容为 `members = ["source", "consumer"]`。消费者的 moon.mod 依赖 `mik1e80/moonharness@0.1.3`，在 moon.pkg 中导入 `"mik1e80/moonharness" @harness`。在 consumer 目录运行 `moon check --target native`。该路径通过工作区解析本地源码。[验证证据](docs/ACCEPTANCE.md)
+
+主分支 0.1.4 尚未发布。构建后可用 `moonharness --version` 查看版本。v0.1.3 使用发布校验文件和 BUILD_INFO.json 确认来源。该版 HTTP 探测建议使用 127.0.0.1，并保证单次请求在 500 ms 内返回。探测修复见[配置说明](docs/CONFIG.md)。
+
+`report --latest` 按 report.json 修改时间选择。时间相同时，0.1.4 按路径字符字典序取最大项，0.1.2 和 0.1.3 先比较路径长度。准确追踪并发会话请使用 `moonharness report <run 打印的报告路径>`。
 
 ### 历史版本
 

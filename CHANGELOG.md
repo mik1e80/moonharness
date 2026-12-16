@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.3 (unreleased)
+## 0.1.4 (unreleased)
+
+- Support slower HTTP responses, retry stalled probes within the shared deadline and connect directly to IPv6 loopback.
+- Use probe completion time for startup decisions and isolate cold-start artifact tests.
+- Add --version, lexical path ordering for tied report timestamps and a two-build archive comparison.
+
+## [0.1.3](https://github.com/mik1e80/moonharness/releases/tag/v0.1.3)
 
 - Diagnose outstanding startup attempts, blocked descendants and queued services on global timeout.
 - Validate typed inputs before starting a session, reject duplicate fixed endpoints and snapshot mutable arguments.

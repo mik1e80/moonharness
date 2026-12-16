@@ -1,5 +1,19 @@
 # Release history and verification
 
+## v0.1.3 on GitHub
+
+[Published release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.3) · [commit edd5167](https://github.com/mik1e80/moonharness/commit/edd51677859982b739a5c2c80fd1887afbb869ff) · [original build](https://github.com/mik1e80/moonharness/actions/runs/49118757363) · [checksums](https://github.com/mik1e80/moonharness/releases/download/v0.1.3/SHA256SUMS)
+
+| File | Published SHA-256 |
+| --- | --- |
+| Linux tar.gz | `5ab88387e80a0cde4f54aaec3eae7d66ca24685962ef542598f302ea9d6698b4` |
+| Module ZIP | `fe894a13cc706f29b907161855605578eb32f7e2b50b186556d53ce3eaf70127` |
+| Linux executable | `3245b53c92348bb46b76633bc5eb9da11968632026f6559a91acad28bf621263` |
+
+The [local workspace instructions](../README.md) use the published module ZIP. The verified Mooncakes install targets 0.1.1 (fdb13e7). Use the checksums above for the original assets. Repackaging v0.1.3 at a later time can change archive hashes.
+
+The 0.1.4 workflow uses the commit timestamp for SPDX and archive entries, normalizes file permissions and ordering and compares the archives from two separate builds on the same runner. This comparison covers the pinned toolchain and build environment only.
+
 ## v0.1.2 on GitHub
 
 The [release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.2) uses commit [`5c76984`](https://github.com/mik1e80/moonharness/commit/5c7698475be011141404f1092ebaa75b1ece42ac). Both the [functional checks](https://github.com/mik1e80/moonharness/actions/runs/49003605206) and [packaging checks](https://github.com/mik1e80/moonharness/actions/runs/49003605150) passed. Each public download matched its tag build. The extracted Linux and source archives each passed all ten license file checks. The Linux BUILD_INFO.json matched the tag commit and executable digest.

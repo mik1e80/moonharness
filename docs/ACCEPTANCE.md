@@ -5,11 +5,23 @@
 | 交付物 | 内容与链接 |
 | --- | --- |
 | 源码和使用说明 | [公开 GitHub 仓库](https://github.com/mik1e80/moonharness) · [README](../README.md) · [配置说明](CONFIG.md) · [MoonBit API](API.md) |
-| Linux x86-64 CLI | [GitHub Release v0.1.2](https://github.com/mik1e80/moonharness/releases/tag/v0.1.2) 提供 Linux 压缩包、源码 ZIP 和 SHA256SUMS。解压后运行 `./moonharness --help`，系统需提供 util-linux 的 `setsid`。 |
+| Linux x86-64 CLI | [GitHub Release v0.1.3](https://github.com/mik1e80/moonharness/releases/tag/v0.1.3) 提供 Linux 压缩包、源码 ZIP 和 SHA256SUMS。解压后运行 `./moonharness --help`，系统需提供 util-linux 的 `setsid`。 |
 | MoonBit 模块 | [Mooncakes 0.1.1](https://mooncakes.io/docs/mik1e80/moonharness%400.1.1) · [已核验的版本与安装记录](RELEASE.md) |
 | 可运行示例 | [示例说明](../examples/README.md) · [单服务](../examples/basic/config.json) · [三服务](../examples/multi-service/config.json) · [故障回滚](../examples/failure-recovery/config.json) |
 | 申报材料 | [一页 Markdown](PROPOSAL.md) · [一页 PDF](../output/pdf/moonharness-proposal.pdf) |
 | 技术与开源说明 | [架构](ARCHITECTURE.md) · [范围](SCOPE.md) · [生态对比](ECOSYSTEM_GAP.md) · [Apache-2.0 许可证](../LICENSE) · [第三方来源](../THIRD_PARTY_NOTICES.md) |
+
+## v0.1.3 交付证据
+
+| 用途 | 版本和入口 |
+| --- | --- |
+| Linux x86-64 命令行 | [GitHub Release v0.1.3](https://github.com/mik1e80/moonharness/releases/tag/v0.1.3) · [压缩包](https://github.com/mik1e80/moonharness/releases/download/v0.1.3/moonharness-v0.1.3-linux-x86_64.tar.gz) · [SHA256SUMS](https://github.com/mik1e80/moonharness/releases/download/v0.1.3/SHA256SUMS) |
+| 本地导入 v0.1.3 | [模块源码 ZIP](https://github.com/mik1e80/moonharness/releases/download/v0.1.3/mik1e80-moonharness-0.1.3.zip) · [发布提交 edd5167](https://github.com/mik1e80/moonharness/commit/edd51677859982b739a5c2c80fd1887afbb869ff) |
+| Mooncakes 注册表 | [0.1.1](https://mooncakes.io/docs/mik1e80/moonharness%400.1.1) · [对应提交 fdb13e7](https://github.com/mik1e80/moonharness/commit/fdb13e706a0027d83ae753a0db37ade2173beff7) · `moon add mik1e80/moonharness@0.1.1` |
+
+[功能检查](https://github.com/mik1e80/moonharness/actions/runs/49118757324) 与[实际发布包构建](https://github.com/mik1e80/moonharness/actions/runs/49118757363) 对应同一提交。独立项目通过 moon.work 导入模块 ZIP，验证了配置解析、依赖分层和逆序关闭计划。注册表安装证据仅覆盖 0.1.1。[平台范围](COMPATIBILITY.md) · [完整性核验](RELEASE.md)
+
+0.1.4 开发版新增慢响应、挂起重试、IPv6、截止边界、短预算及等时间报告排序回归。CI 在集成场景生成目录前运行 Native 测试。以上修复不追溯到已发布二进制。
 
 ## v0.1.2 验证证据
 
