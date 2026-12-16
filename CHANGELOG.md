@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.4 (unreleased)
+## [0.1.4](https://github.com/mik1e80/moonharness/releases/tag/v0.1.4) · [Mooncakes](https://mooncakes.io/docs/mik1e80/moonharness@0.1.4)
 
 - Support slower HTTP responses, retry stalled probes within the shared deadline and connect directly to IPv6 loopback.
 - Use probe completion time for startup decisions and isolate cold-start artifact tests.

@@ -1,5 +1,21 @@
 # Release history and verification
 
+## v0.1.4 on GitHub and Mooncakes
+
+[GitHub Release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.4) · [Mooncakes 0.1.4](https://mooncakes.io/docs/mik1e80/moonharness@0.1.4) · [commit 4098723](https://github.com/mik1e80/moonharness/commit/40987230429cd19ccd7eb30131fade401e42777c) · [functional checks](https://github.com/mik1e80/moonharness/actions/runs/49764776132) · [release build](https://github.com/mik1e80/moonharness/actions/runs/49764776198)
+
+Download all three files to one directory and run `sha256sum -c SHA256SUMS` to verify both archives.
+
+| File | Published SHA-256 |
+| --- | --- |
+| [Linux x86-64](https://github.com/mik1e80/moonharness/releases/download/v0.1.4/moonharness-v0.1.4-linux-x86_64.tar.gz) | `e6bfd96ed1d333b700d78fe55fad045208b02b5ffa4bbfdec7c7db16a469cb4f` |
+| [Module ZIP](https://github.com/mik1e80/moonharness/releases/download/v0.1.4/mik1e80-moonharness-0.1.4.zip) | `8ff2f65e4d0c1593e123104409c5b63cef1acd4fb93c0ecc2a6972949a098be1` |
+| [SHA256SUMS](https://github.com/mik1e80/moonharness/releases/download/v0.1.4/SHA256SUMS) | `e5b4bc49b0f13c3062b306bacdb27fec3c1033669da487ed8b6ef3f6c937fe14` |
+
+Mooncakes accepted the publication under `mik1e80` (HTTP 200). A new project installed `mik1e80/moonharness@0.1.4` with `moon add` and passed the [Native import and dependency planning checks](ACCEPTANCE.md). All 76 files from the module ZIP matched their installed counterparts by SHA-256.
+
+The 0.1.4 workflow uses the commit timestamp for SPDX and archive entries, normalizes file permissions and ordering and compares the archives from two clean clones built at the same absolute path on one runner. The absolute build path is an input. Moving the checkout changed the Native executable in the initial comparison. This check covers the pinned toolchain and fixed build environment only.
+
 ## v0.1.3 on GitHub
 
 [Published release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.3) · [commit edd5167](https://github.com/mik1e80/moonharness/commit/edd51677859982b739a5c2c80fd1887afbb869ff) · [original build](https://github.com/mik1e80/moonharness/actions/runs/49118757363) · [checksums](https://github.com/mik1e80/moonharness/releases/download/v0.1.3/SHA256SUMS)
@@ -10,9 +26,7 @@
 | Module ZIP | `fe894a13cc706f29b907161855605578eb32f7e2b50b186556d53ce3eaf70127` |
 | Linux executable | `3245b53c92348bb46b76633bc5eb9da11968632026f6559a91acad28bf621263` |
 
-The [local workspace instructions](../README.md) use the published module ZIP. The verified Mooncakes install targets 0.1.1 (fdb13e7). Use the checksums above for the original assets. Repackaging v0.1.3 at a later time can change archive hashes.
-
-The 0.1.4 workflow uses the commit timestamp for SPDX and archive entries, normalizes file permissions and ordering and compares the archives from two clean clones built at the same absolute path on one runner. The absolute build path is an input. Moving the checkout changed the Native executable in the initial comparison. This check covers the pinned toolchain and fixed build environment only.
+The [local workspace instructions](../README.md) use the published module ZIP. The Mooncakes install verified at that time targeted 0.1.1 (fdb13e7). Use the checksums above for the original assets. Repackaging v0.1.3 at a later time can change archive hashes.
 
 ## v0.1.2 on GitHub
 
@@ -24,7 +38,7 @@ The [release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.2) uses c
 | [Source ZIP](https://github.com/mik1e80/moonharness/releases/download/v0.1.2/mik1e80-moonharness-0.1.2.zip) | `4583e94af049950164019bf0c2d32366ea8c43ef1197192d9c9783879664029e` |
 | [SHA256SUMS](https://github.com/mik1e80/moonharness/releases/download/v0.1.2/SHA256SUMS) | `57f226bb8496f9bb82f24a16b882b2221c520d46dd0d80df916fcdf70f30439e` |
 
-An independent MoonBit project imported the unpacked source via a local workspace and verified configuration parsing and dependency layers. The separately verified Mooncakes release is 0.1.1.
+An independent MoonBit project imported the unpacked source via a local workspace and verified configuration parsing and dependency layers. The Mooncakes release verified at that time was 0.1.1.
 
 ## v0.1.1 published
 

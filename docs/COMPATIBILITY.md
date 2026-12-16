@@ -8,9 +8,9 @@
 
 | 平台 | 已验证范围 |
 | --- | --- |
-| Ubuntu 24.04 x86-64 | v0.1.3 [原生 CI](https://github.com/mik1e80/moonharness/actions/runs/49118757324) 和 Linux 打包。 |
+| Ubuntu 24.04 x86-64 | v0.1.4 [原生 CI](https://github.com/mik1e80/moonharness/actions/runs/49796731126) 和 [Linux 打包](https://github.com/mik1e80/moonharness/actions/runs/49796731085)。 |
 | Debian 13 x86-64 | v0.1.3 质量评估复核了公开二进制。报告记录 ELF 最高 glibc 符号版本为 GLIBC_2.34。其他发行版仍需实测。 |
-| Windows x64 | 0.1.4 开发版使用 RC1 在本地验证 TCP、HTTP、低预算及直接子进程回收。没有 Windows 正式包。 |
+| Windows x64 | v0.1.4 已通过 [Mooncakes 独立项目导入验证](ACCEPTANCE.md)。开发期间使用 RC1 在本地验证 TCP、HTTP、低预算及直接子进程回收。没有 Windows 正式包。 |
 | macOS | 未验证。 |
 
 仅 Linux 提供同进程组内的后代回收。配置和程序须可信。无法绑定 IPv6 环回时测试会明确输出 SKIP，设置 `MOONHARNESS_REQUIRE_IPV6=1` 可要求绑定必须成功。

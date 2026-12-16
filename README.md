@@ -6,13 +6,15 @@ MoonHarness 是用 MoonBit 编写的多进程集成测试编排引擎。配置�
 
 | 用途 | 版本和入口 |
 | --- | --- |
-| Linux x86-64 命令行 | [GitHub Release v0.1.3](https://github.com/mik1e80/moonharness/releases/tag/v0.1.3) · [压缩包](https://github.com/mik1e80/moonharness/releases/download/v0.1.3/moonharness-v0.1.3-linux-x86_64.tar.gz) · [SHA256SUMS](https://github.com/mik1e80/moonharness/releases/download/v0.1.3/SHA256SUMS) |
-| 本地导入 v0.1.3 | [模块源码 ZIP](https://github.com/mik1e80/moonharness/releases/download/v0.1.3/mik1e80-moonharness-0.1.3.zip) · [发布提交 edd5167](https://github.com/mik1e80/moonharness/commit/edd51677859982b739a5c2c80fd1887afbb869ff) |
-| Mooncakes 注册表 | [0.1.1](https://mooncakes.io/docs/mik1e80/moonharness%400.1.1) · [对应提交 fdb13e7](https://github.com/mik1e80/moonharness/commit/fdb13e706a0027d83ae753a0db37ade2173beff7) · `moon add mik1e80/moonharness@0.1.1` |
+| Linux x86-64 命令行 | [GitHub Release v0.1.4](https://github.com/mik1e80/moonharness/releases/tag/v0.1.4) · [Linux 压缩包](https://github.com/mik1e80/moonharness/releases/download/v0.1.4/moonharness-v0.1.4-linux-x86_64.tar.gz) · [SHA256SUMS](https://github.com/mik1e80/moonharness/releases/download/v0.1.4/SHA256SUMS) |
+| MoonBit 库 | [Mooncakes 0.1.4](https://mooncakes.io/docs/mik1e80/moonharness@0.1.4) · `moon add mik1e80/moonharness@0.1.4` |
+| 本地导入 v0.1.4 | [模块源码 ZIP](https://github.com/mik1e80/moonharness/releases/download/v0.1.4/mik1e80-moonharness-0.1.4.zip) · [发布提交 4098723](https://github.com/mik1e80/moonharness/commit/40987230429cd19ccd7eb30131fade401e42777c) |
 
-使用源码 ZIP 时，解压到 `source/`，使 `source/moon.mod` 与 `consumer/moon.mod` 分别存在。在两者的父目录写入 `moon.work`，内容为 `members = ["source", "consumer"]`。消费者的 moon.mod 依赖 `mik1e80/moonharness@0.1.3`，在 moon.pkg 中导入 `"mik1e80/moonharness" @harness`。在 consumer 目录运行 `moon check --target native`。该路径通过工作区解析本地源码。[验证证据](docs/ACCEPTANCE.md)
+使用 Mooncakes 时，在项目根目录执行表中的安装命令，在使用该库的 `moon.pkg` 的 `import` 块中加入 `"mik1e80/moonharness" @harness,`，然后运行 `moon check --target native`。[独立项目验证](docs/ACCEPTANCE.md) · [API 示例](docs/API.md)
 
-主分支 0.1.4 尚未发布。构建后可用 `moonharness --version` 查看版本。v0.1.3 使用发布校验文件和 BUILD_INFO.json 确认来源。该版 HTTP 探测建议使用 127.0.0.1，并保证单次请求在 500 ms 内返回。探测修复见[配置说明](docs/CONFIG.md)。
+使用源码 ZIP 时，解压到 `source/`，使 `source/moon.mod` 与 `consumer/moon.mod` 分别存在。在两者的父目录写入 `moon.work`，内容为 `members = ["source", "consumer"]`。在消费者的 `moon.mod` 中声明依赖 `mik1e80/moonharness@0.1.4`，按上面的方法导入和检查。
+
+Linux CLI 需要 util-linux 提供的 `setsid`。按[发布记录](docs/RELEASE.md)核验下载文件后，解压并运行 `./moonharness --version`。v0.1.4 支持 HTTP 慢响应、挂起重试和 IPv6 环回探测，详见[配置说明](docs/CONFIG.md)。
 
 `report --latest` 按 report.json 修改时间选择。时间相同时，0.1.4 按路径字符字典序取最大项，0.1.2 和 0.1.3 先比较路径长度。准确追踪并发会话请使用 `moonharness report <run 打印的报告路径>`。
 
