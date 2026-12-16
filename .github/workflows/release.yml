@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
+      TZ: UTC
+      LC_ALL: C
       MOONBIT_NEW_NATIVE: '0'
       MOON_CC: /usr/bin/gcc-13
       CC: /usr/bin/gcc-13
@@ -50,6 +52,21 @@ jobs:
           test -n "$version"
           moon run --target native scripts/release.mbtx -- pack "$HOME/.moon" "$version"
           (cd dist && sha256sum --check SHA256SUMS)
+      - name: Independently rebuild and compare both archives
+        shell: bash
+        run: |
+          original="$PWD/dist"
+          git clone --quiet --no-local "$PWD" "$RUNNER_TEMP/rebuild"
+          cd "$RUNNER_TEMP/rebuild"
+          git checkout --quiet --detach "$GITHUB_SHA"
+          moon check --target native --deny-warn
+          moon build --target native --release cmd/moonharness
+          moon package
+          version=$(sed -n 's/^version = "\([0-9.]*\)"$/\1/p' moon.mod)
+          moon run --target native scripts/release.mbtx -- pack "$HOME/.moon" "$version"
+          cmp "$original/SHA256SUMS" dist/SHA256SUMS
+          cmp "$original/moonharness-v$version-linux-x86_64.tar.gz" "dist/moonharness-v$version-linux-x86_64.tar.gz"
+          cmp "$original/mik1e80-moonharness-$version.zip" "dist/mik1e80-moonharness-$version.zip"
       - name: Upload complete archives only
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

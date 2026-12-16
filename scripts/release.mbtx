@@ -212,6 +212,7 @@ async fn pack(toolchain : String, manifest : Json, version : String) -> Unit {
   let versions = check_toolchain(toolchain)
   let root = @fs.realpath(".")
   let revision = command("git", ["rev-parse", "HEAD"]).trim().to_owned()
+  let epoch = command("git", ["show", "-s", "--format=%ct", "HEAD"]).trim().to_owned()
   let dirty = command("git", ["status", "--porcelain"]).trim()
   guard dirty.is_empty() else {
     fail("packaging requires a clean checkout: \{dirty}")
@@ -302,11 +303,11 @@ async fn pack(toolchain : String, manifest : Json, version : String) -> Unit {
   @fs.write_file(assembled + "/BUILD_INFO.json", build.stringify(indent=2))
   @fs.write_file(
     assembled + "/SBOM.spdx.json",
-    make_sbom(version, revision, exe_hash, sha1, components).stringify(indent=2),
+    make_sbom(version, revision, exe_hash, sha1, epoch, components).stringify(indent=2),
   )
   ensure_directory(root + "/dist")
   let artifact = root + "/dist/" + bundle + ".tar.gz"
-  ignore(command("tar", ["-czf", artifact, "-C", stage, bundle]))
+  ignore(command("tar", ["--sort=name", "--mtime=@" + epoch, "--owner=0", "--group=0", "--numeric-owner", "--mode=u+rwX,go+rX,go-w", "-czf", artifact, "-C", stage, bundle]))
   let check = stage + "/check"
   @fs.mkdir(check)
   archive_entries("tar", ["-tzf", artifact])
@@ -332,8 +333,27 @@ async fn pack(toolchain : String, manifest : Json, version : String) -> Unit {
     sha256("licenses/manifest.json") else {
     fail("source ZIP changed manifest")
   }
-  copy_file(source, root + "/dist/" + source_name)
-  let checksums = "\{sha256(artifact)}  \{bundle}.tar.gz\n\{sha256(source)}  \{source_name}\n"
+  // Rebuild from the audited file set, excluding local ZIP extra fields.
+  let paths = command("unzip", ["-Z1", source]).split("\n")
+    .filter(line => !line.is_empty() && !line.has_suffix("/"))
+    .map(line => line.to_owned()).collect()
+  paths.sort()
+  for path in paths {
+    guard !path.has_prefix("-") && @fs.kind(source_check + "/" + path, follow_symlink=false) is Regular else {
+      fail("unexpected source entry: \{path}")
+    }
+  }
+  ignore(command("find", [source_check, "-type", "f", "-exec", "touch", "-d", "@" + epoch, "{}", "+"]))
+  ignore(command("find", [source_check, "-type", "f", "-exec", "chmod", "644", "{}", "+"]))
+  let normalized = stage + "/module.zip"
+  let status = @process.run("zip", ["-q", "-X", normalized, ..paths], cwd=source_check, extra_env=Map([("TZ", "UTC")]))
+  guard status == 0 else { fail("failed to normalize module ZIP") }
+  let final_check = stage + "/normalized"
+  ignore(command("unzip", ["-q", normalized, "-d", final_check]))
+  verify(final_check, manifest)
+  ignore(command("diff", ["-qr", source_check, final_check]))
+  copy_file(normalized, root + "/dist/" + source_name)
+  let checksums = "\{sha256(artifact)}  \{bundle}.tar.gz\n\{sha256(normalized)}  \{source_name}\n"
   @fs.write_file(root + "/dist/SHA256SUMS", checksums)
   println(build.stringify(indent=2))
   println(checksums)
@@ -345,6 +365,7 @@ async fn make_sbom(
   revision : String,
   binary : String,
   sha1 : String,
+  epoch : String,
   components : Array[Json],
 ) -> Json {
   let packages : Array[Json] = [
@@ -423,7 +444,7 @@ async fn make_sbom(
     "creationInfo": {
       "creators": ["Tool: MoonHarness release audit"],
       "created": Json(
-        command("date", ["-u", "+%Y-%m-%dT%H:%M:%SZ"]).trim().to_owned(),
+        command("date", ["-u", "-d", "@" + epoch, "+%Y-%m-%dT%H:%M:%SZ"]).trim().to_owned(),
       ),
     },
     "packages": Json(packages),
