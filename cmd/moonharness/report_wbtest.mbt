@@ -31,3 +31,33 @@ test "mtime ties use lexical paths, including unequal lengths" {
   assert_false(at_least_as_recent(b, a))
   assert_false(at_least_as_recent(a, (1L, 6, "0")))
 }
+
+///|
+test "display native paths without changing POSIX filenames" {
+  assert_eq(
+    display_path("C:\\runs/id/report.json"),
+    "C:\\runs\\id\\report.json",
+  )
+  assert_eq(
+    display_path("\\\\host\\share/id/report.json"),
+    "\\\\host\\share\\id\\report.json",
+  )
+  assert_eq(display_path("/tmp/a\\b/report.json"), "/tmp/a\\b/report.json")
+}
+
+///|
+async test "cwd diagnostic identifies the field without a source location" {
+  let root = @fs.tmpdir(prefix="mh-cli-")
+  defer @fs.rmdir(root, recursive=true)
+  let file = root + "/config.json"
+  let service : Json = { "name": "a", "program": "x", "cwd": Json(file) }
+  let config : Json = { "version": 1, "services": [service] }
+  @fs.write_file(file, config.stringify())
+  let message = try {
+    ignore(read_config(file))
+    ""
+  } catch {
+    e => diagnostic(e)
+  }
+  assert_eq(message, "$.services[0].cwd: expected a directory")
+}

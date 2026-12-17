@@ -5,29 +5,56 @@ extern "c" fn exit_process(code : Int32) = "exit"
 const Usage = "Usage: moonharness --version\n       moonharness validate|plan --config FILE\n       moonharness run --config FILE [-- PROGRAM [ARG ...]]\n       moonharness report --latest|FILE"
 
 ///|
+priv suberror CliError {
+  CliError(String)
+}
+
+///|
+fn diagnostic(error : Error) -> String {
+  match error {
+    CliError(message) => message
+    _ => "\{error}"
+  }
+}
+
+///|
+fn display_path(path : String) -> String {
+  // The runtime returns absolute paths. A backslash can be a valid Unix filename.
+  if path.has_prefix("\\\\") || (path.length() >= 3 && path[1:3] == ":\\") {
+    path.replace_all(old="/", new="\\")
+  } else {
+    path
+  }
+}
+
+///|
 async fn read_config(path : String) -> @harness.Config {
   guard @fs.kind(path) is Regular else {
-    fail("configuration must be a regular local file")
+    raise CliError("configuration must be a regular local file")
   }
   let input = @fs.open(path, mode=ReadOnly)
   defer input.close()
   guard input.kind() is Regular else {
-    fail("configuration must be a regular local file")
+    raise CliError("configuration must be a regular local file")
   }
   let size = input.size()
-  guard size <= 1_048_576L else { fail("configuration exceeds 1 MiB") }
+  guard size <= 1_048_576L else {
+    raise CliError("configuration exceeds 1 MiB")
+  }
   let contents = input.read_exactly_at(size.to_int(), position=0L)
   let config = @harness.parse_config(@utf8.decode(contents))
   for index, service in config.services {
     if service.cwd is Some(path) {
       let location = "$.services[\{index}].cwd"
       let resolved = @fs.realpath(path) catch {
-        error => fail("\{location}: \{error}")
+        error => raise CliError("\{location}: \{error}")
       }
       let kind = @fs.kind(resolved) catch {
-        error => fail("\{location}: \{error}")
+        error => raise CliError("\{location}: \{error}")
       }
-      guard kind is Directory else { fail("\{location}: expected a directory") }
+      guard kind is Directory else {
+        raise CliError("\{location}: expected a directory")
+      }
     }
   }
   config
@@ -86,7 +113,7 @@ async fn latest_report(root~ : String = ".moonharness") -> String {
   }
   match latest {
     Some((_, _, path)) => path
-    None => fail("no completed run report")
+    None => raise CliError("no completed run report")
   }
 }
 
@@ -126,21 +153,21 @@ async fn command(args : ArrayView[String]) -> Int32 {
       let scenario = match tail {
         [] => []
         ["--", program, .. rest] => [program, ..rest]
-        _ => fail(Usage)
+        _ => raise CliError(Usage)
       }
       let (report, report_path) = @runtime.run(
         read_config(path),
         scenario,
         reap_orphans=true,
       )
-      println(report_path)
+      println(display_path(report_path))
       if report.success {
         0
       } else {
         1
       }
     }
-    _ => fail(Usage)
+    _ => raise CliError(Usage)
   }
 }
 
@@ -150,7 +177,7 @@ async fn main {
   let code = command(@env.args()[1:]) catch {
     error => {
       @async.protect_from_cancel(() => {
-        @io.Writer::write(@stdio.stderr, "moonharness: \{error}\n")
+        @io.Writer::write(@stdio.stderr, "moonharness: \{diagnostic(error)}\n")
       })
       2
     }
