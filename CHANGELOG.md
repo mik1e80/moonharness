@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Reject duplicate JSON object keys, including equivalent escape sequences.
+- Print concise CLI validation messages and consistent Windows report paths.
+- Test concurrent cold starts, working directories, scheduling and sidecar failures. Use dynamic ports for integration tests and add focused Windows CI.
+
 ## [0.1.4](https://github.com/mik1e80/moonharness/releases/tag/v0.1.4) · [Mooncakes](https://mooncakes.io/docs/mik1e80/moonharness@0.1.4)
 
 - Support slower HTTP responses, retry stalled probes within the shared deadline and connect directly to IPv6 loopback.

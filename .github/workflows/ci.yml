@@ -57,3 +57,28 @@ jobs:
             .moonharness/process-group-*/*/.moonharness/*/report.json
           include-hidden-files: true
           if-no-files-found: ignore
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install MoonBit
+        env:
+          MOONBIT_INSTALL_VERSION: '1.0.0-rc1+3c0520448'
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'install-moonbit.ps1'
+          Invoke-WebRequest https://cli.moonbitlang.com/install/powershell.ps1 -OutFile $installer
+          & $installer
+          "$HOME\.moon\bin" >> $env:GITHUB_PATH
+      - name: Check Windows CLI and cold start
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          moon version --all
+          moon update
+          moon build --target native cmd/moonharness examples/fixture
+          moon test --target native --package mik1e80/moonharness/cmd/moonharness --file report_wbtest.mbt
+          moon test --target native --package mik1e80/moonharness/runtime --file artifacts_wbtest.mbt
+          moon run --target native tests/reliability -- --concurrent-only

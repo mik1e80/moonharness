@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - codex/moonharness-v0.1.1-license
     tags:
       - 'v*'
   workflow_dispatch:

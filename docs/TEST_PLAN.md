@@ -8,16 +8,21 @@ moon fmt --check
 moon test --target wasm-gc --package mik1e80/moonharness --file graph_test.mbt
 moon build --target native cmd/moonharness examples/fixture
 moon test --target native --package mik1e80/moonharness/cmd/moonharness --file report_wbtest.mbt
+moon run --target native tests/reliability -- --concurrent-only
 moon run --target native tests/e2e
 ```
 
 | 必要路径 | 验证 |
 | --- | --- |
-| 配置与图 | 严格字段、层级、逆序回收、环路径和传递影响 |
+| 配置与图 | 严格字段、重复键与转义等价键、层级、逆序回收、环路径和传递影响 |
 | 成功会话 | 双依赖就绪门控、HTTP 业务结果、报告、逆拓扑退出 |
 | 启动失败 | auth 根因明确、API blocked、已启动服务退出 |
 | 就绪超时 | 记录 storage/readiness，已启动服务退出 |
 | 运行中崩溃 | 场景被回收，记录 storage 非零退出 |
+
+并发专项在空临时目录启动两个 CLI，两个场景都要等各自服务在指定的 `cwd` 写出标记，且两个标记都存在才能完成。验证两个独立报告和 `max_parallel=1` 下的启动顺序。Windows CI 运行该专项、CLI 测试和产物发布测试。Linux 进程组验证仍单独执行。
+
+端到端测试由系统分配三个环回端口，移交给子进程前会释放监听，仍有被其他进程抢占的短暂窗口。超时场景单独持有一个不响应请求的 HTTP 监听器。手工示例继续使用 18080–18082。
 
 Windows Native 已完成这组本地验证。GitHub Actions 在 Linux 运行同一组关键验证并归档 JSON 报告。验证范围不包括异常断电和由程序主动脱离进程组的情况。
 
@@ -30,7 +35,7 @@ moon run --target native tests/process_group
 
 专项测试创建两层后代，并在就绪超时、场景超时、组长崩溃、SIGINT 和 SIGTERM 后检查后代 PID 从 /proc 消失，同时验证退出状态与报告。
 
-追加的关键验证包括日志写入故障、报告原子发布故障、路径校验、参数原样传递、日志截断和 100 次连续启动、回收与发布。Linux 的重复运行检查每轮回收后 PID 消失，Linux 进程组专项另外验证多层后代。
+追加的关键验证包括日志写入故障、报告原子发布故障、events.jsonl 或 services.json 发布失败时不生成完成报告、路径校验、参数原样传递、日志截断和 100 次连续启动、回收与发布。Linux 的重复运行检查每轮回收后 PID 消失，Linux 进程组专项另外验证多层后代。
 
 ```sh
 moon test --target native --package mik1e80/moonharness/runtime --file artifacts_wbtest.mbt
