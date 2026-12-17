@@ -20,7 +20,12 @@ async fn fetch(port : Int32, path : String) -> String {
 }
 
 ///|
-async fn serve(role : String, port : Int32) -> Unit {
+async fn serve(
+  role : String,
+  port : Int32,
+  auth~ : Int32 = 18081,
+  storage~ : Int32 = 18082,
+) -> Unit {
   let server = @http.Server(
     @socket.Addr::parse("127.0.0.1:\{port}"),
     reuse_addr=true,
@@ -33,8 +38,8 @@ async fn serve(role : String, port : Int32) -> Unit {
       ("auth", "/identity") => reply(connection, 200, "OK", "demo-user")
       ("storage", "/item") => reply(connection, 200, "OK", "integration-record")
       ("api", "/summary") => {
-        let identity = fetch(18081, "/identity")
-        let item = fetch(18082, "/item")
+        let identity = fetch(auth, "/identity")
+        let item = fetch(storage, "/item")
         reply(connection, 200, "OK", "\{identity}:\{item}")
       }
       _ => reply(connection, 404, "Not Found", "")
@@ -45,8 +50,20 @@ async fn serve(role : String, port : Int32) -> Unit {
 ///|
 async fn main {
   match @env.args()[1:] {
-    ["smoke"] => {
-      let actual = fetch(18080, "/summary")
+    ["api", port, auth, storage] =>
+      serve(
+        "api",
+        @string.parse_int(port),
+        auth=@string.parse_int(auth),
+        storage=@string.parse_int(storage),
+      )
+    ["smoke", .. ports] => {
+      let port = match ports {
+        [] => 18080
+        [value] => @string.parse_int(value)
+        _ => fail("expected at most one API port")
+      }
+      let actual = fetch(port, "/summary")
       guard actual == "demo-user:integration-record" else {
         fail("incorrect API response: \{actual}")
       }

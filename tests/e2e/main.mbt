@@ -35,18 +35,58 @@ fn with_service(
 }
 
 ///|
+// Hold all three listeners until the OS has assigned distinct ports.
+async fn fixture_ports() -> (Int32, Int32, Int32) {
+  let address = @socket.Addr::parse("127.0.0.1:0")
+  let auth = @http.Server(address)
+  defer auth.close()
+  let storage = @http.Server(address)
+  defer storage.close()
+  let api = @http.Server(address)
+  defer api.close()
+  (auth.addr.port(), storage.addr.port(), api.addr.port())
+}
+
+///|
 async fn verify_cases() -> Unit {
   let program = @env.args()
     .get(1)
     .unwrap_or("_build/native/debug/build/examples/fixture/fixture.exe")
+  let (auth_port, storage_port, api_port) = fixture_ports()
   let config = @harness.parse_config(
     @fs.read_file("examples/multi-service/config.json").text(),
   )
   let config = {
     ..config,
-    services: config.services.map(fn(service) { { ..service, program, } }),
+    services: config.services.map(fn(service) {
+      let (port, args) = match service.name {
+        "api" =>
+          (
+            api_port,
+            [
+              "api",
+              api_port.to_string(),
+              auth_port.to_string(),
+              storage_port.to_string(),
+            ],
+          )
+        "auth" => (auth_port, ["auth", auth_port.to_string()])
+        _ => (storage_port, ["storage", storage_port.to_string()])
+      }
+      let ready : @harness.Probe = match service.ready {
+        Tcp(host, _, timeout) => Tcp(host, port, timeout)
+        Http(host, _, path, status, timeout) =>
+          Http(host, port, path, status, timeout)
+        Alive => Alive
+      }
+      { ..service, program, args, ready, }
+    }),
   }
-  let (success, path) = @runtime.run(config, [program, "smoke"])
+  let (success, path) = @runtime.run(config, [
+    program,
+    "smoke",
+    api_port.to_string(),
+  ])
   guard success.success else { fail(success.to_json().stringify()) }
   assert_eq(success.scenario_exit_code, Some(0))
   assert_reaped(success)
@@ -102,11 +142,14 @@ async fn verify_cases() -> Unit {
   assert_true(api is { "name": "api", "status": "blocked", .. })
   println("PASS early dependency crash blocks API")
 
+  // Accept no HTTP requests so both timeout cases are independent of local services.
+  let silent = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
+  defer silent.close()
   let timeout = with_service(
     config,
     "storage",
     ["idle"],
-    ready=Http("127.0.0.1", 18082, "/health", 200, 900),
+    ready=Http("127.0.0.1", silent.addr.port(), "/health", 200, 900),
   )
   let (slow, _) = @runtime.run(timeout, [])
   guard !slow.success && slow.failure is Some(cause) else {
@@ -118,7 +161,7 @@ async fn verify_cases() -> Unit {
   println("PASS probe timeout rolls back started services")
 
   let (crashed, _) = @runtime.run(
-    with_service(config, "storage", ["crash", "18082"]),
+    with_service(config, "storage", ["crash", storage_port.to_string()]),
     [program, "idle"],
   )
   guard !crashed.success && crashed.failure is Some(cause) else {
@@ -154,11 +197,17 @@ async fn verify_cases() -> Unit {
   let deadline = @harness.parse_config(
     (
       #|{"version":1,"limits":{"max_parallel":1,"startup_timeout_ms":1200},"services":[
-      #|{"name":"auth","program":"x","args":["idle"],"ready":{"kind":"tcp","port":1,"timeout_ms":5000}},
+      #|{"name":"auth","program":"x","args":["idle"]},
       #|{"name":"queued","program":"x","args":["idle"]},
       #|{"name":"api","program":"x","depends_on":["auth"]},
       #|{"name":"ui","program":"x","depends_on":["api"]}]}
     ),
+  )
+  let deadline = with_service(
+    deadline,
+    "auth",
+    ["idle"],
+    ready=Http("127.0.0.1", silent.addr.port(), "/health", 200, 5000),
   )
   let (expired, report_path) = @runtime.run(
     {
