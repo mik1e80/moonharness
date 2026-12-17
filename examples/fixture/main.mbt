@@ -62,6 +62,16 @@ async fn main {
       println(value)
     }
     ["fail"] => fail("intentional fixture failure")
+    ["mark-cwd"] => {
+      @fs.write_file("started", "ready", create_mode=CreateNew)
+      @async.sleep(30000)
+    }
+    ["await-markers", first, second] =>
+      @async.with_timeout(5000, async fn() {
+        while !@fs.exists(first) || !@fs.exists(second) {
+          @async.sleep(10)
+        }
+      })
     ["idle"] => @async.sleep(30000)
     ["crash", port] =>
       @async.with_task_group(async fn(group) {

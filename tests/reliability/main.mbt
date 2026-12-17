@@ -116,6 +116,10 @@ async fn verify_run(root : String, round : Int32, check_proc : Bool) -> Unit {
 
 ///|
 async fn main {
+  @async.with_timeout(20000, verify_concurrent_runs)
+  if @env.args().contains("--concurrent-only") {
+    return
+  }
   let root = ".moonharness/reliability-\{@env.now()}"
   @fs.mkdir(root, recursive=true)
   defer @fs.rmdir(root, recursive=true)

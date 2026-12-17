@@ -92,3 +92,42 @@ async test "invalid scenario commands are rejected before creating a run directo
     assert_false(@fs.exists(output))
   }
 }
+
+///|
+async test "sidecar publication errors prevent a successful completion marker" {
+  let config = @harness.parse_config(
+    (
+      #|{"version":1,"services":[{"name":"one","program":"unused"}]}
+    ),
+  )
+  for name in ["events.jsonl", "services.json"] {
+    let directory = @fs.tmpdir(prefix="mh-sidecar-")
+    defer @fs.rmdir(directory, recursive=true)
+    // Block the rename while keeping the report destination writable.
+    @fs.mkdir(directory + "/" + name)
+    let session : Session = {
+      graph: config.validate(),
+      config,
+      directory,
+      fixture_directory: directory + "/fixture",
+      events: [],
+      children: [None],
+      resources: [],
+      probes: [None],
+      scenario: None,
+      scenario_exit: None,
+    }
+    let report : RunReport = {
+      version: 1,
+      run_id: "test",
+      success: true,
+      failure: None,
+      events: [],
+      scenario_exit_code: None,
+    }
+    let result = Some(session.publish(report)) catch { _ => None }
+    assert_eq(result, None)
+    assert_true(@fs.exists(directory + "/" + name + ".tmp"))
+    assert_false(@fs.exists(directory + "/report.json"))
+  }
+}
