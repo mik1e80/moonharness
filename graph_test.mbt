@@ -89,3 +89,23 @@ test "services cannot share a fixed readiness endpoint" {
   }
   assert_true(error.contains("$.services[1].ready.port"))
 }
+
+///|
+test "duplicate keys are rejected after decoding at every depth" {
+  for
+    input in [
+      (
+        #|{"version":1,"version":1,"services":[{"name":"a","program":"x"}]}
+      ),
+      (
+        #|{"version":1,"services":[{"name":"a","\u006eame":"b","program":"x"}]}
+      ),
+      (
+        #|{"version":1,"limits":{"max_parallel":1,"max_parallel":2},"services":[{"name":"a","program":"x"}]}
+      ),
+    ] {
+    let result = Ok(@moonharness.parse_config(input)) catch { e => Err(e) }
+    guard result is Err(error) else { fail("accepted duplicate key") }
+    assert_true(error.to_string().contains("Duplicate key"))
+  }
+}

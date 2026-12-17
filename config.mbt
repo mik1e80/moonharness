@@ -134,7 +134,7 @@ pub fn parse_config(input : String) -> Config raise ConfigError {
   guard input.length() <= 1_048_576 else {
     raise invalid("$", "configuration exceeds size limit")
   }
-  let value = @json.parse(input) catch {
+  let value = @json.parse(input, reject_duplicate_keys=true) catch {
     error => raise invalid("$", "\{error}")
   }
   let root = fields(value, "$", ["version", "limits", "services"])
