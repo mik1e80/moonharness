@@ -1,6 +1,6 @@
 # 兼容性
 
-配置和依赖图可在 MoonBit Native 与 Wasm GC 使用。CLI、运行时与示例需要 Native 和平台 C 工具链。Windows x64 已用 Moon CLI 0.1.20261023 做本地编译及四个生命周期验证。Ubuntu 由仓库 CI 验证，结果见 Actions。Linux 运行入口需要 PATH 中提供 util-linux 的 setsid，回收要求当前用户能向组内进程发信号。Linux CLI 启用子进程托管，直接回收本次进程组中被重新托管的孤儿后代。独立的嵌入程序可以通过 runtime.run 的 reap_orphans 选项启用进程级托管。macOS 尚未验证。
+配置和依赖图可在 MoonBit Native 与 Wasm GC 使用。CLI、运行时与示例需要 Native 和平台 C 工具链。Windows x64 已用 Moon CLI 0.1.20261023 做本地编译及四个生命周期验证。Ubuntu 由仓库 CI 验证，结果见 Actions。Linux 运行入口需要 PATH 中提供 util-linux 的 setsid，回收要求当前用户能向组内进程发信号。Linux CLI 启用子进程托管，直接回收本次进程组中被重新托管的孤儿后代。独立的嵌入程序可以通过 runtime.run 的 reap_orphans 选项启用进程级托管。macOS 由独立 CI 任务检查。
 
 运行时固定依赖 moonbitlang/async 0.22.1。探测限定数值环回地址。示例需要本机可用 TCP 端口 18080、18081、18082。
 
@@ -10,7 +10,13 @@
 | --- | --- |
 | Ubuntu 24.04 x86-64 | v0.1.4 [原生 CI](https://github.com/mik1e80/moonharness/actions/runs/49796731126) 和 [Linux 打包](https://github.com/mik1e80/moonharness/actions/runs/49796731085)。 |
 | Debian 13 x86-64 | v0.1.3 质量评估复核了公开二进制。报告记录 ELF 最高 glibc 符号版本为 GLIBC_2.34。其他发行版仍需实测。 |
-| Windows x64 | v0.1.4 已通过 [Mooncakes 独立项目导入验证](ACCEPTANCE.md)。开发期间使用 RC1 在本地验证 TCP、HTTP、低预算及直接子进程回收。没有 Windows 正式包。 |
-| macOS | 未验证。 |
+| Windows x64 | v0.1.4 已通过 [Mooncakes 独立项目导入验证](ACCEPTANCE.md)。主分支增加 Windows Job Object 回收测试。没有 Windows 正式包。 |
+| macOS | macos-15 CI 包含 Native 构建、CLI、产物、并发启动和端到端测试。只管理直接子进程。 |
+
+## Windows 进程树
+
+主分支的 Windows CLI 在创建服务前加入专用 Job Object，CLI 退出时由系统关闭其句柄并终止作业内剩余进程。每个服务和场景另有独立作业，清理时先停止直接进程，再终止作业内的剩余进程，并等待活动进程计数归零。外层作业覆盖子进程启动到加入独立作业之间的短暂窗口。强制结束 CLI 时不保证报告完整。若宿主限制嵌套作业，创建或分配失败会报错。
+
+嵌入式 `runtime.run` 不改变宿主进程的作业归属，只使用独立子作业。进程创建和分配作业之间已经启动的后代可能未被纳入，要求完整树回收的调用方应使用独立 CLI。已发布的 v0.1.4 未包含这项改动。
 
 仅 Linux 提供同进程组内的后代回收。配置和程序须可信。无法绑定 IPv6 环回时测试会明确输出 SKIP，设置 `MOONHARNESS_REQUIRE_IPV6=1` 可要求绑定必须成功。

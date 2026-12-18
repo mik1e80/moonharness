@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Manage Windows descendants with Job Objects and verify crash, timeout and forced CLI shutdown.
+- Add macOS CI and keep dynamically bound test listeners open throughout each scenario.
+- Record the matching public Native Runtime source URL and Git blob in BUILD_INFO.json.
+
 - Explain empty scenario programs and unavailable service directories without exposing internal error locations.
 - Derive CLI version output from moon.mod and document readiness endpoint uniqueness.
 - Verify the native runtime source digest during packaging and run end-to-end cases on Windows CI.
