@@ -79,6 +79,17 @@ async fn main {
       println(value)
     }
     ["fail"] => fail("intentional fixture failure")
+    ["tree", mode, marker] => {
+      // Bypass the fixture runtime's own automatic child cancellation.
+      let pid = @process.spawn_orphan(@env.args()[0], ["idle"])
+      @fs.write_file(marker + ".tmp", pid.to_string())
+      @fs.rename(marker + ".tmp", marker)
+      if mode == "crash" {
+        @async.sleep(300)
+        fail("intentional parent crash")
+      }
+      @async.sleep(30000)
+    }
     ["mark-cwd"] => {
       @fs.write_file("started", "ready", create_mode=CreateNew)
       @async.sleep(30000)

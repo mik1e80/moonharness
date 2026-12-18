@@ -116,6 +116,13 @@ async fn verify_run(root : String, round : Int32, check_proc : Bool) -> Unit {
 
 ///|
 async fn main {
+  if @env.args().contains("--windows-jobs") {
+    guard @async.platform is Windows else { fail("requires Windows") }
+    for mode in ["crash", "timeout", "interrupt"] {
+      @async.with_timeout(12000, () => verify_windows_tree(mode))
+    }
+    return
+  }
   @async.with_timeout(20000, verify_concurrent_runs)
   if @env.args().contains("--concurrent-only") {
     return

@@ -84,3 +84,28 @@ jobs:
           moon run --target native tests/reliability -- --concurrent-only
       - name: Run Windows end-to-end scenarios
         run: moon run --target native tests/e2e
+      - name: Verify Windows descendant cleanup
+        run: moon run --target native tests/reliability -- --windows-jobs
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- 1.0.0-rc1+3c0520448
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Verify macOS native CLI and lifecycle
+        run: |
+          uname -m
+          moon version --all
+          moon update
+          moon check --target native --deny-warn
+          moon build --target native cmd/moonharness examples/fixture
+          moon test --target native --package mik1e80/moonharness/cmd/moonharness --file report_wbtest.mbt
+          moon test --target native --package mik1e80/moonharness/runtime --file artifacts_wbtest.mbt
+          moon run --target native tests/reliability -- --concurrent-only
+          moon run --target native tests/e2e
