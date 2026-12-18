@@ -3,6 +3,7 @@ const LogLimit = 1_048_576
 
 ///|
 priv struct Child {
+  job : Int64
   process : @process.Process
   drains : Array[@async.Task[Bool]]
 }
@@ -85,6 +86,14 @@ async fn start_child(
       cancel_handler=@process.graceful_cancel(timeout=grace),
       no_wait=true,
     )
+    let job = if @async.platform is Windows {
+      attach_job(process.pid)
+    } else {
+      0L
+    }
+    if job > 0L {
+      resources.push(() => close_job(job))
+    }
     let drains = [
       group.spawn(
         async fn() { capture(stdout, output) },
@@ -97,15 +106,20 @@ async fn start_child(
         allow_failure=true,
       ),
     ]
-    let child = { process, drains, }
+    let child = { process, drains, job, }
     register(child)
+    guard job >= 0L else {
+      fail("AssignProcessToJobObject: Windows error \{-job}")
+    }
     child
   })
 }
 
 ///|
 async fn Child::stop(self : Child, grace : Int32) -> Int32? {
-  stop_process(self.process, grace)
+  let code = stop_process(self.process, grace)
+  finish_job(self.job)
+  code
 }
 
 ///|

@@ -1,4 +1,7 @@
 ///|
+extern "c" fn guard_cli() -> Int32 = "mh_cli_guard"
+
+///|
 extern "c" fn exit_process(code : Int32) = "exit"
 
 ///|
@@ -169,8 +172,15 @@ async fn command(args : ArrayView[String]) -> Int32 {
         ["--", program, .. rest] => [program, ..rest]
         _ => raise CliError(Usage)
       }
+      let config = read_config(path)
+      let error = guard_cli()
+      guard error == 0 else {
+        raise CliError(
+          "cannot create Windows process job: Windows error \{error}",
+        )
+      }
       let (report, report_path) = @runtime.run(
-        read_config(path),
+        config,
         scenario,
         reap_orphans=true,
       )
