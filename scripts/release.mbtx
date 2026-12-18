@@ -141,7 +141,16 @@ async fn verify(root : String, manifest : Json) -> Unit {
 }
 
 ///|
+// Pinned to the runtime.c used for the verified v0.1.4 Linux distribution.
+async fn verify_runtime_source(path : String) -> Unit {
+  guard sha256(path) == "be462b73946e28981ce792a0b214fef7cdd74847f89f0f86d990f677038ec693" else {
+    fail("native runtime.c differs from the audited MoonBit snapshot")
+  }
+}
+
+///|
 async fn check_toolchain(toolchain : String) -> String {
+  verify_runtime_source(toolchain + "/lib/runtime/runtime.c")
   let versions = command("moon", ["version", "--all"])
   guard versions.contains("ccd306a") &&
     versions.contains("v1.0.0-rc1+3c0520448") else {
@@ -270,6 +279,7 @@ async fn pack(toolchain : String, manifest : Json, version : String) -> Unit {
     "dynamic_libraries": Json(linked),
     "elf_dynamic_section": Json(dynamic),
     "symbol_matches": Json(matches),
+    "runtime_source_path": "lib/runtime/runtime.c",
     "runtime_source_sha256": Json(sha256(toolchain + "/lib/runtime/runtime.c")),
     "gcc": Json(
       command(@env.get_env_var("MOON_CC").unwrap_or("gcc"), ["-dumpfullversion"]),
