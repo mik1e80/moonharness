@@ -23,11 +23,15 @@ moon run --target native tests/e2e
 
 并发专项在空临时目录启动两个 CLI，两个场景都要等各自服务在指定的 `cwd` 写出标记，且两个标记都存在才能完成。验证两个独立报告和 `max_parallel=1` 下的启动顺序。Windows CI 运行该专项、CLI 测试、产物发布测试和端到端场景。Linux 进程组验证仍单独执行。
 
-端到端测试由系统分配三个环回端口，移交给子进程前会释放监听，仍有被其他进程抢占的短暂窗口。超时场景单独持有一个不响应请求的 HTTP 监听器。手工示例继续使用 18080–18082。
+端到端夹具直接绑定 127.0.0.1:0，持有监听并在每次运行独立的临时目录中原子发布端口文件。测试进程保留每个就绪探测入口的监听，通过端口文件向实际服务发起 TCP 或 HTTP 检查。整个过程中无需释放并重新绑定同一端口。超时场景单独持有一个不响应请求的 HTTP 监听器。手工示例继续使用 18080–18082。
 
 Windows Native 已完成这组本地验证。GitHub Actions 在 Linux 运行同一组关键验证并归档 JSON 报告。验证范围不包括异常断电和由程序主动脱离进程组的情况。
 
-Linux 进程组专项验证：
+Windows 上执行 `moon run --target native tests/reliability -- --windows-jobs`。测试先读取并确认后代 PID 存活，再分别模拟服务崩溃、场景超时和 CLI 被强制终止，检查后代退出。强制终止时不要求生成报告。
+
+macOS CI 使用 macos-15 运行 Native 构建、CLI 和产物测试、并发冷启动及端到端场景。进程组与 Job Object 专项分别在 Linux 和 Windows 运行。
+
+Linux 进程组专项验证
 
 ```sh
 moon build --target native cmd/moonharness

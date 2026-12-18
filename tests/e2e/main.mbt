@@ -35,16 +35,85 @@ fn with_service(
 }
 
 ///|
-// Hold all three listeners until the OS has assigned distinct ports.
-async fn fixture_ports() -> (Int32, Int32, Int32) {
-  let address = @socket.Addr::parse("127.0.0.1:0")
-  let auth = @http.Server(address)
-  defer auth.close()
-  let storage = @http.Server(address)
-  defer storage.close()
-  let api = @http.Server(address)
-  defer api.close()
-  (auth.addr.port(), storage.addr.port(), api.addr.port())
+// A stable health endpoint bridges the fixed configuration and the port
+// actually bound by the fixture. No listener is closed and rebound.
+async fn health_bridge(
+  server : @http.Server,
+  file : String,
+  probe : @harness.Probe,
+) -> Unit {
+  server.run_forever(allow_failure=true, async fn(_, _, connection) {
+    let ready = try {
+      let port = @string.parse_int(@fs.read_file(file).text())
+      match probe {
+        Tcp(_, _, _) => {
+          let socket = @socket.Tcp::connect(
+            @socket.Addr::parse("127.0.0.1:\{port}"),
+          )
+          socket.close()
+          true
+        }
+        Http(_, _, path, status, _) => {
+          let (response, _) = @http.get("http://127.0.0.1:\{port}\{path}")
+          response.code == status
+        }
+        Alive => false
+      }
+    } catch {
+      error => if @async.is_being_cancelled() { raise error } else { false }
+    }
+    connection.send_response(if ready { 200 } else { 503 }, "probe")
+    connection.end_response()
+  })
+}
+
+///|
+async fn run_fixture(
+  config : @harness.Config,
+  scenario : Array[String],
+) -> (@runtime.RunReport, String) {
+  let directory = @fs.tmpdir(prefix="mh-ports-")
+  defer @fs.rmdir(directory, recursive=true)
+  let bridges : Array[@http.Server] = []
+  defer (for server in bridges {
+    server.close()
+  })
+  @async.with_task_group(async fn(group) {
+    let services = []
+    for service in config.services {
+      if service.args is ["idle"] {
+        services.push(service)
+        continue
+      }
+      let server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
+      bridges.push(server)
+      let file = directory + "/" + service.name + ".port"
+      group.spawn_bg(
+        () => health_bridge(server, file, service.ready),
+        no_wait=true,
+      )
+      let args = match service.args {
+        ["fail"] => ["fail"]
+        ["crash"] => ["dynamic", "crash", directory]
+        _ => ["dynamic", service.name, directory]
+      }
+      let timeout = match service.ready {
+        Tcp(_, _, t) | Http(_, _, _, _, t) => t
+        Alive => fail("expected network probe")
+      }
+      services.push({
+        ..service,
+        args,
+        ready: Http("127.0.0.1", server.addr.port(), "/health", 200, timeout),
+      })
+    }
+    let command = if scenario is [_, "smoke"] {
+      [..scenario, "dynamic", directory]
+    } else {
+      scenario
+    }
+    @runtime.run({ ..config, services, }, command)
+  })
 }
 
 ///|
@@ -52,41 +121,14 @@ async fn verify_cases() -> Unit {
   let program = @env.args()
     .get(1)
     .unwrap_or("_build/native/debug/build/examples/fixture/fixture.exe")
-  let (auth_port, storage_port, api_port) = fixture_ports()
   let config = @harness.parse_config(
     @fs.read_file("examples/multi-service/config.json").text(),
   )
   let config = {
     ..config,
-    services: config.services.map(fn(service) {
-      let (port, args) = match service.name {
-        "api" =>
-          (
-            api_port,
-            [
-              "api",
-              api_port.to_string(),
-              auth_port.to_string(),
-              storage_port.to_string(),
-            ],
-          )
-        "auth" => (auth_port, ["auth", auth_port.to_string()])
-        _ => (storage_port, ["storage", storage_port.to_string()])
-      }
-      let ready : @harness.Probe = match service.ready {
-        Tcp(host, _, timeout) => Tcp(host, port, timeout)
-        Http(host, _, path, status, timeout) =>
-          Http(host, port, path, status, timeout)
-        Alive => Alive
-      }
-      { ..service, program, args, ready, }
-    }),
+    services: config.services.map(service => { ..service, program, }),
   }
-  let (success, path) = @runtime.run(config, [
-    program,
-    "smoke",
-    api_port.to_string(),
-  ])
+  let (success, path) = run_fixture(config, [program, "smoke"])
   guard success.success else { fail(success.to_json().stringify()) }
   assert_eq(success.scenario_exit_code, Some(0))
   assert_reaped(success)
@@ -107,7 +149,7 @@ async fn verify_cases() -> Unit {
   )
   println("PASS successful DAG, HTTP scenario and reverse shutdown")
 
-  let (early, early_path) = @runtime.run(
+  let (early, early_path) = run_fixture(
     with_service(config, "auth", ["fail"]),
     [],
   )
@@ -151,7 +193,7 @@ async fn verify_cases() -> Unit {
     ["idle"],
     ready=Http("127.0.0.1", silent.addr.port(), "/health", 200, 900),
   )
-  let (slow, _) = @runtime.run(timeout, [])
+  let (slow, _) = run_fixture(timeout, [])
   guard !slow.success && slow.failure is Some(cause) else {
     fail("expected a readiness timeout")
   }
@@ -160,10 +202,9 @@ async fn verify_cases() -> Unit {
   assert_reaped(slow)
   println("PASS probe timeout rolls back started services")
 
-  let (crashed, _) = @runtime.run(
-    with_service(config, "storage", ["crash", storage_port.to_string()]),
-    [program, "idle"],
-  )
+  let (crashed, _) = run_fixture(with_service(config, "storage", ["crash"]), [
+    program, "idle",
+  ])
   guard !crashed.success && crashed.failure is Some(cause) else {
     fail("expected a running service crash")
   }

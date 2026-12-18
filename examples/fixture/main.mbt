@@ -23,15 +23,25 @@ async fn fetch(port : Int32, path : String) -> String {
 async fn serve(
   role : String,
   port : Int32,
+  publish? : String,
   auth~ : Int32 = 18081,
   storage~ : Int32 = 18082,
 ) -> Unit {
   let server = @http.Server(
     @socket.Addr::parse("127.0.0.1:\{port}"),
-    reuse_addr=true,
+    reuse_addr=port != 0,
   )
   defer server.close()
-  println("\{role} listening on \{port}")
+  if publish is Some(directory) {
+    let file = directory + "/" + role + ".port"
+    @fs.write_file(
+      file + ".tmp",
+      server.addr.port().to_string(),
+      create_mode=CreateNew,
+    )
+    @fs.rename(file + ".tmp", file)
+  }
+  println("\{role} listening on \{server.addr.port()}")
   server.run_forever(allow_failure=true, async fn(request, _, connection) {
     match (role, request.path) {
       (_, "/health") => reply(connection, 200, "OK", "ready")
@@ -48,8 +58,31 @@ async fn serve(
 }
 
 ///|
+async fn published_port(directory : String, role : String) -> Int32 {
+  @string.parse_int(@fs.read_file(directory + "/" + role + ".port").text())
+}
+
+///|
 async fn main {
   match @env.args()[1:] {
+    ["dynamic", "api", directory] =>
+      serve(
+        "api",
+        0,
+        publish=directory,
+        auth=published_port(directory, "auth"),
+        storage=published_port(directory, "storage"),
+      )
+    ["dynamic", "crash", directory] =>
+      @async.with_task_group(async fn(group) {
+        group.spawn_bg(
+          () => serve("storage", 0, publish=directory),
+          no_wait=true,
+        )
+        @async.sleep(3000)
+        fail("intentional running fixture crash")
+      })
+    ["dynamic", role, directory] => serve(role, 0, publish=directory)
     ["api", port, auth, storage] =>
       serve(
         "api",
@@ -60,6 +93,7 @@ async fn main {
     ["smoke", .. ports] => {
       let port = match ports {
         [] => 18080
+        ["dynamic", directory] => published_port(directory, "api")
         [value] => @string.parse_int(value)
         _ => fail("expected at most one API port")
       }
