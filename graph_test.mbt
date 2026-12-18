@@ -79,7 +79,11 @@ test "services cannot share a fixed readiness endpoint" {
   )
   let ready : @moonharness.Probe = Tcp("127.0.0.1", 18081, 100)
   let first = { ..config.services[0], ready, }
-  let second = { ..first, name: "api", }
+  let second = {
+    ..first,
+    name: "api",
+    ready: Http("127.0.0.1", 18081, "/health", 200, 100),
+  }
   let shared = { ..config, services: [first, second], }
   let error = try {
     ignore(shared.validate())
@@ -88,6 +92,9 @@ test "services cannot share a fixed readiness endpoint" {
     error => error.to_string()
   }
   assert_true(error.contains("$.services[1].ready.port"))
+  let ipv6 = { ..second, ready: Http("::1", 18081, "/health", 200, 100), }
+  let distinct = { ..config, services: [first, ipv6], }
+  ignore(distinct.validate())
 }
 
 ///|

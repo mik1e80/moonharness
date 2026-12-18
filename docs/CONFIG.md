@@ -12,7 +12,7 @@
 | services[].ready | 省略时检查直接子进程仍在运行。指定时需要 kind 和 port |
 | ready.kind | tcp 或 http |
 | ready.host | 仅 127.0.0.1 或 ::1，默认 127.0.0.1 |
-| ready.port | 1–65535 |
+| ready.port | 1–65535。同一配置中，固定就绪端点 (host, port) 必须唯一，TCP 与 HTTP 也不能共用同一端点 |
 | ready.path | HTTP 请求路径，默认 / |
 | ready.status | HTTP 期望状态码，默认 200，范围 100–599 |
 | ready.timeout_ms | 默认 10000，范围 1–600000 |
@@ -23,7 +23,7 @@
 
 相对 cwd 以启动 CLI 时的当前目录为基准。程序的查找遵循平台与进程库的可执行文件查找规则。依赖和配置诊断包含 JSON 字段路径。validate 和 plan 不执行配置中的程序。
 
-[JSON Schema](config.schema.json) 可用于编辑器提示。服务名唯一性、依赖目标、环和实际目录由 MoonHarness 校验。
+[JSON Schema](config.schema.json) 可用于编辑器提示。服务名唯一性、固定就绪端点唯一性、依赖目标、环和实际目录由 MoonHarness 校验。省略 host 时按 127.0.0.1 检查。同一端口可分别用于 127.0.0.1 和 ::1。未配置 ready 的服务不占用探测端点。
 
 ## 0.1.4 的就绪与截止规则
 
