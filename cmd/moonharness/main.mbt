@@ -118,10 +118,23 @@ async fn latest_report(root~ : String = ".moonharness") -> String {
 }
 
 ///|
+fn module_version(manifest : String) -> String raise {
+  for line in manifest.split("\n") {
+    if line.split("=").to_array() is [key, value] && key.trim() == "version" {
+      if value.trim().split("\"").to_array() is ["", version, ..] &&
+        !version.is_empty() {
+        return version.to_owned()
+      }
+    }
+  }
+  raise CliError("missing version in embedded moon.mod")
+}
+
+///|
 async fn command(args : ArrayView[String]) -> Int32 {
   match args {
     ["--version"] => {
-      println("MoonHarness 0.1.4")
+      println("MoonHarness \{module_version(module_manifest)}")
       0
     }
     ["--help"] | ["-h"] => {

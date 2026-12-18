@@ -13,3 +13,14 @@ import {
 supported_targets = "native"
 
 pkgtype(kind: "executable")
+
+rule(
+  name: "embed_manifest",
+  command: "moon tool embed --text --name module_manifest --input $input --output $output",
+)
+
+dev_build(
+  rule: "embed_manifest",
+  input: "../../moon.mod",
+  output: "manifest.generated.mbt",
+)

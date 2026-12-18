@@ -93,3 +93,12 @@ async test "empty scenario program is a CLI input error" {
   }
   assert_eq(message, "scenario program must not be empty")
 }
+
+///|
+async test "CLI version is derived from the embedded module declaration" {
+  assert_eq(module_version("name = \"demo/cli\"\nversion=\"9.8.7\""), "9.8.7")
+  assert_eq(
+    module_version(module_manifest),
+    module_version(@fs.read_file("moon.mod").text()),
+  )
+}
