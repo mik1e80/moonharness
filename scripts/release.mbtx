@@ -280,6 +280,8 @@ async fn pack(toolchain : String, manifest : Json, version : String) -> Unit {
     "elf_dynamic_section": Json(dynamic),
     "symbol_matches": Json(matches),
     "runtime_source_path": "lib/runtime/runtime.c",
+    "runtime_source_url": "https://github.com/moonbitlang/moonbit-native-runtime/blob/a10662bb9cc72cffee393e31c0029f309e76ec1e/runtime.c",
+    "runtime_source_blob": "5248361338ecbc5c874be591fba34caef8987209",
     "runtime_source_sha256": Json(sha256(toolchain + "/lib/runtime/runtime.c")),
     "gcc": Json(
       command(@env.get_env_var("MOON_CC").unwrap_or("gcc"), ["-dumpfullversion"]),
