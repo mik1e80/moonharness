@@ -46,11 +46,11 @@ async fn read_config(path : String) -> @harness.Config {
   for index, service in config.services {
     if service.cwd is Some(path) {
       let location = "$.services[\{index}].cwd"
-      let resolved = @fs.realpath(path) catch {
-        error => raise CliError("\{location}: \{error}")
-      }
-      let kind = @fs.kind(resolved) catch {
-        error => raise CliError("\{location}: \{error}")
+      let kind = @fs.kind(@fs.realpath(path)) catch {
+        _ =>
+          raise CliError(
+            "\{location}: directory does not exist or is inaccessible: \{Json(path).stringify()}",
+          )
       }
       guard kind is Directory else {
         raise CliError("\{location}: expected a directory")
@@ -152,6 +152,7 @@ async fn command(args : ArrayView[String]) -> Int32 {
     ["run", "--config", path, .. tail] => {
       let scenario = match tail {
         [] => []
+        ["--", "", ..] => raise CliError("scenario program must not be empty")
         ["--", program, .. rest] => [program, ..rest]
         _ => raise CliError(Usage)
       }

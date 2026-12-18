@@ -61,3 +61,35 @@ async test "cwd diagnostic identifies the field without a source location" {
   }
   assert_eq(message, "$.services[0].cwd: expected a directory")
 }
+
+///|
+async test "missing cwd reports the field and path without OS internals" {
+  let root = @fs.tmpdir(prefix="mh-cwd-")
+  defer @fs.rmdir(root, recursive=true)
+  let file = root + "/config.json"
+  let missing = root + "/no such directory"
+  let service : Json = { "name": "a", "program": "x", "cwd": Json(missing) }
+  let config : Json = { "version": 1, "services": [service] }
+  @fs.write_file(file, config.stringify())
+  let message = try {
+    ignore(read_config(file))
+    ""
+  } catch {
+    e => diagnostic(e)
+  }
+  assert_eq(
+    message,
+    "$.services[0].cwd: directory does not exist or is inaccessible: \{Json(missing).stringify()}",
+  )
+}
+
+///|
+async test "empty scenario program is a CLI input error" {
+  let message = try {
+    ignore(command(["run", "--config", "unused", "--", ""]))
+    ""
+  } catch {
+    e => diagnostic(e)
+  }
+  assert_eq(message, "scenario program must not be empty")
+}
