@@ -82,3 +82,5 @@ jobs:
           moon test --target native --package mik1e80/moonharness/cmd/moonharness --file report_wbtest.mbt
           moon test --target native --package mik1e80/moonharness/runtime --file artifacts_wbtest.mbt
           moon run --target native tests/reliability -- --concurrent-only
+      - name: Run Windows end-to-end scenarios
+        run: moon run --target native tests/e2e

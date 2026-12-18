@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Explain empty scenario programs and unavailable service directories without exposing internal error locations.
+- Derive CLI version output from moon.mod and document readiness endpoint uniqueness.
+- Verify the native runtime source digest during packaging and run end-to-end cases on Windows CI.
+
 - Reject duplicate JSON object keys, including equivalent escape sequences.
 - Print concise CLI validation messages and consistent Windows report paths.
 - Test concurrent cold starts, working directories, scheduling and sidecar failures. Use dynamic ports for integration tests and add focused Windows CI.
