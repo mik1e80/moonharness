@@ -1,18 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.5 (unreleased)
 
-- Manage Windows descendants with Job Objects and verify crash, timeout and forced CLI shutdown.
-- Add macOS CI and keep dynamically bound test listeners open throughout each scenario.
-- Record the matching public Native Runtime source URL and Git blob in BUILD_INFO.json.
-
-- Explain empty scenario programs and unavailable service directories without exposing internal error locations.
-- Derive CLI version output from moon.mod and document readiness endpoint uniqueness.
-- Verify the native runtime source digest during packaging and run end-to-end cases on Windows CI.
-
-- Reject duplicate JSON object keys, including equivalent escape sequences.
-- Print concise CLI validation messages and consistent Windows report paths.
-- Test concurrent cold starts, working directories, scheduling and sidecar failures. Use dynamic ports for integration tests and add focused Windows CI.
+- Reject duplicate JSON keys, including escaped equivalents, and explain fixed readiness endpoint conflicts.
+- Derive the CLI version from `moon.mod`. Print concise validation errors and consistent Windows report paths.
+- Manage Windows descendants with Job Objects. Report the failing Win32 operation and numeric error code when setup fails.
+- Test concurrent cold starts, working directories, scheduling and sidecar failures. Keep test listeners bound while fixtures publish their ports.
+- Run native checks on macOS and Windows. Cover Windows descendant cleanup, Wasm GC graph tests, generated file consistency and 100 lifecycle rounds.
+- Verify the native runtime source digest during packaging and record the matching public source URL and Git blob in `BUILD_INFO.json`.
 
 ## [0.1.4](https://github.com/mik1e80/moonharness/releases/tag/v0.1.4) · [Mooncakes](https://mooncakes.io/docs/mik1e80/moonharness@0.1.4)
 
