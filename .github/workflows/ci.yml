@@ -78,10 +78,17 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           moon version --all
           moon update
+          moon check --target native --deny-warn
+          moon fmt --check
+          moon test --target wasm-gc --package mik1e80/moonharness --file graph_test.mbt
           moon build --target native cmd/moonharness examples/fixture
+          moon info --target native
+          git diff --exit-code -- '*.generated.mbt' '*.generated.mbti'
+          moon test --target native --package mik1e80/moonharness/internal/winjob --file setup_wbtest.mbt
           moon test --target native --package mik1e80/moonharness/cmd/moonharness --file report_wbtest.mbt
           moon test --target native --package mik1e80/moonharness/runtime --file artifacts_wbtest.mbt
-          moon run --target native tests/reliability -- --concurrent-only
+      - name: Verify Windows concurrency and 100 lifecycle rounds
+        run: moon run --target native tests/reliability
       - name: Run Windows end-to-end scenarios
         run: moon run --target native tests/e2e
       - name: Verify Windows descendant cleanup

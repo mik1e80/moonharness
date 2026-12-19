@@ -1,3 +1,5 @@
 /LICENSE -text
 /NOTICE -text
 /licenses/** -text
+*.generated.mbt text eol=lf
+*.generated.mbti text eol=lf
