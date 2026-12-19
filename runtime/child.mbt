@@ -1,4 +1,15 @@
 ///|
+priv suberror JobError {
+  JobError(String)
+}
+
+///|
+impl Show for JobError with fn output(self, logger) {
+  let JobError(message) = self
+  logger.write_string(message)
+}
+
+///|
 const LogLimit = 1_048_576
 
 ///|
@@ -86,11 +97,8 @@ async fn start_child(
       cancel_handler=@process.graceful_cancel(timeout=grace),
       no_wait=true,
     )
-    let job = if @async.platform is Windows {
-      attach_job(process.pid)
-    } else {
-      0L
-    }
+    let attachment = @winjob.attach(process.pid)
+    let job = attachment.unwrap_or(0L)
     if job > 0L {
       resources.push(() => close_job(job))
     }
@@ -108,8 +116,8 @@ async fn start_child(
     ]
     let child = { process, drains, job, }
     register(child)
-    guard job >= 0L else {
-      fail("AssignProcessToJobObject: Windows error \{-job}")
+    if attachment is Err(message) {
+      raise JobError(message)
     }
     child
   })

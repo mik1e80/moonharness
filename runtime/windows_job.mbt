@@ -1,7 +1,4 @@
 ///|
-extern "c" fn attach_job(pid : Int32) -> Int64 = "mh_job_attach"
-
-///|
 extern "c" fn terminate_job(handle : Int64) -> Int32 = "mh_job_stop"
 
 ///|

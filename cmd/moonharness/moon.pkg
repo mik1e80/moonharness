@@ -1,4 +1,5 @@
 import {
+  "mik1e80/moonharness/internal/winjob",
   "mik1e80/moonharness" @harness,
   "mik1e80/moonharness/runtime",
   "moonbitlang/async",
@@ -23,8 +24,4 @@ dev_build(
   rule: "embed_manifest",
   input: "../../moon.mod",
   output: "manifest.generated.mbt",
-)
-
-options(
-  "native-stub": [ "guard.c" ],
 )
