@@ -1,5 +1,17 @@
 # Release history and verification
 
+## v0.1.5 on GitHub
+
+[GitHub Release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.5) · [commit 1c5e3b8](https://github.com/mik1e80/moonharness/commit/1c5e3b8e0215d54bcaf1ebc023eea0e8346d071a) · [platform checks](https://github.com/mik1e80/moonharness/actions/runs/50467946968) · [audited build](https://github.com/mik1e80/moonharness/actions/runs/50467946995)
+
+Download all three assets and run `sha256sum -c SHA256SUMS` to check both archives. The Linux executable requires util-linux `setsid`. Use the [local workspace instructions](../README.md) for the v0.1.5 module ZIP. The latest verified Mooncakes installation remains v0.1.4.
+
+| File | Published SHA-256 |
+| --- | --- |
+| [Linux x86-64](https://github.com/mik1e80/moonharness/releases/download/v0.1.5/moonharness-v0.1.5-linux-x86_64.tar.gz) | `0bf7a1fdcc25e8d0140a379b4b640512714021d8e3340f0e4270bce68a7f6537` |
+| [Module ZIP](https://github.com/mik1e80/moonharness/releases/download/v0.1.5/mik1e80-moonharness-0.1.5.zip) | `93a5434416a1ab673aab2cdee1056aec8184e8f9614296becd89e018635fdfdd` |
+| [SHA256SUMS](https://github.com/mik1e80/moonharness/releases/download/v0.1.5/SHA256SUMS) | `078ed8841873d909d3d0489873845f3f9861eadbaa6dcfb1959d2f38ffa0c4ec` |
+
 ## v0.1.4 on GitHub and Mooncakes
 
 [GitHub Release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.4) · [Mooncakes 0.1.4](https://mooncakes.io/docs/mik1e80/moonharness@0.1.4) · [commit 4098723](https://github.com/mik1e80/moonharness/commit/40987230429cd19ccd7eb30131fade401e42777c) · [functional checks](https://github.com/mik1e80/moonharness/actions/runs/49764776132) · [release build](https://github.com/mik1e80/moonharness/actions/runs/49764776198)

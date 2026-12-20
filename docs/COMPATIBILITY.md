@@ -8,14 +8,14 @@
 
 | 平台 | 已验证范围 |
 | --- | --- |
-| Ubuntu 24.04 x86-64 | v0.1.4 [原生 CI](https://github.com/mik1e80/moonharness/actions/runs/49796731126) 和 [Linux 打包](https://github.com/mik1e80/moonharness/actions/runs/49796731085)。 |
+| Ubuntu 24.04 x86-64 | v0.1.5 [原生 CI](https://github.com/mik1e80/moonharness/actions/runs/50467946968) 和 [Linux 打包](https://github.com/mik1e80/moonharness/actions/runs/50467946995)。 |
 | Debian 13 x86-64 | v0.1.3 质量评估复核了公开二进制。报告记录 ELF 最高 glibc 符号版本为 GLIBC_2.34。其他发行版仍需实测。 |
-| Windows x64 | v0.1.4 已通过 [Mooncakes 独立项目导入验证](ACCEPTANCE.md)。v0.1.5 候选版覆盖 Windows Job Object 回收和初始化错误诊断。没有 Windows 正式包。 |
+| Windows x64 | v0.1.4 已通过 [Mooncakes 独立项目导入验证](ACCEPTANCE.md)。v0.1.5 覆盖 Windows Job Object 回收和初始化错误诊断。没有 Windows 正式包。 |
 | macOS | macos-15 CI 包含 Native 构建、CLI、产物、并发启动和端到端测试。只管理直接子进程。 |
 
 ## Windows 进程树
 
-主分支的 Windows CLI 在创建服务前加入专用 Job Object，CLI 退出时由系统关闭其句柄并终止作业内剩余进程。每个服务和场景另有独立作业，清理时先停止直接进程，再终止作业内的剩余进程，并等待活动进程计数归零。外层作业覆盖子进程启动到加入独立作业之间的短暂窗口。强制结束 CLI 时不保证报告完整。若宿主限制嵌套作业，诊断会列出实际失败的调用（OpenProcess、CreateJobObjectW、SetInformationJobObject 或 AssignProcessToJobObject）和 Windows 错误码。
+自 v0.1.5 起，Windows CLI 在创建服务前加入专用 Job Object，CLI 退出时由系统关闭其句柄并终止作业内剩余进程。每个服务和场景另有独立作业，清理时先停止直接进程，再终止作业内的剩余进程，并等待活动进程计数归零。外层作业覆盖子进程启动到加入独立作业之间的短暂窗口。强制结束 CLI 时不保证报告完整。若宿主限制嵌套作业，诊断会列出实际失败的调用（OpenProcess、CreateJobObjectW、SetInformationJobObject 或 AssignProcessToJobObject）和 Windows 错误码。
 
 嵌入式 `runtime.run` 不改变宿主进程的作业归属，只使用独立子作业。进程创建和分配作业之间已经启动的后代可能未被纳入，要求完整树回收的调用方应使用独立 CLI。已发布的 v0.1.4 未包含这项改动。
 

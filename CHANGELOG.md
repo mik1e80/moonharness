@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.5 (unreleased)
+## Unreleased
+
+- Report missing or inaccessible configuration files with their quoted paths and exit code 2.
+- Verify Windows child ownership and exit state before assigning jobs.
+- Pin fixture directories before startup and reject unsafe traversal during cleanup.
+
+## [0.1.5](https://github.com/mik1e80/moonharness/releases/tag/v0.1.5)
 
 - Reject duplicate JSON keys, including escaped equivalents, and explain fixed readiness endpoint conflicts.
 - Derive the CLI version from `moon.mod`. Print concise validation errors and consistent Windows report paths.
