@@ -25,7 +25,10 @@ static int64_t setup_job(HANDLE process, int child) {
   }
   if (!AssignProcessToJobObject(job, process)) {
     DWORD error = GetLastError();
-    int exited = child && WaitForSingleObject(process, 0) == WAIT_OBJECT_0;
+    /* A short-lived process can already be terminating while its handle
+     * is not signaled yet. Only wait on the failure path and only accept
+     * a confirmed exit from the handle we verified. */
+    int exited = child && WaitForSingleObject(process, 100) == WAIT_OBJECT_0;
     CloseHandle(job);
     return exited ? 0 : failure(ASSIGN_JOB, error);
   }

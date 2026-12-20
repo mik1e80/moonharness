@@ -36,7 +36,12 @@ async fn run_isolated(
     ],
     cwd=root,
   )
-  guard code == 0 else { fail(err.text() + out.text()) }
+  guard code == 0 else {
+    let details = @fs.read_file(out.text().trim()).text() catch {
+      _ => out.text()
+    }
+    fail(err.text() + details)
+  }
   assert_eq(@fs.read_file(cwd + "/started").text(), "ready")
   let path = out.text().trim().to_owned()
   let report = @json.parse(@fs.read_file(path).text())
