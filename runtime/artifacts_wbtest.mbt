@@ -131,3 +131,85 @@ async test "sidecar publication errors prevent a successful completion marker" {
     assert_false(@fs.exists(directory + "/report.json"))
   }
 }
+
+///|
+async test "fixture cleanup removes hidden files and nested directories" {
+  let root = @fs.tmpdir(prefix="mh-clean-")
+  defer @fs.rmdir(root, recursive=true)
+  let path = root + "/fixture"
+  @fs.mkdir(path + "/nested", recursive=true)
+  @fs.write_file(path + "/nested/.hidden", "test")
+  {
+    let parent = pin_dir(root)
+    defer unpin_dir(parent)
+    let dir = pin_dir(path)
+    defer unpin_dir(dir)
+    clear_fixture(parent, dir, path)
+  }
+  if @async.platform is Windows {
+    @fs.rmdir(path)
+  }
+  assert_false(@fs.exists(path))
+}
+
+///|
+async test "fixture replacement is blocked or rejected without traversing a substitute" {
+  let root = @fs.tmpdir(prefix="mh-pin-")
+  defer @fs.rmdir(root, recursive=true)
+  let path = root + "/fixture"
+  @fs.mkdir(path)
+  let parent = pin_dir(root)
+  defer unpin_dir(parent)
+  let dir = pin_dir(path)
+  defer unpin_dir(dir)
+  let moved = try {
+    @fs.rename(path, root + "/old")
+    true
+  } catch {
+    _ => false
+  }
+  if @async.platform is Windows {
+    assert_false(moved)
+  } else {
+    assert_true(moved)
+    @fs.mkdir(path)
+    @fs.write_file(path + "/keep", "untouched")
+    let rejected = try {
+      clear_fixture(parent, dir, path)
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(rejected)
+    assert_eq(@fs.read_file(path + "/keep").text(), "untouched")
+  }
+}
+
+///|
+async test "fixture links cannot redirect cleanup to a sibling" {
+  let root = @fs.tmpdir(prefix="mh-link-")
+  defer @fs.rmdir(root, recursive=true)
+  let path = root + "/fixture"
+  let outside = root + "/outside"
+  @fs.mkdir(path)
+  @fs.mkdir(outside)
+  @fs.write_file(outside + "/keep", "untouched")
+  @fs.symlink(target=outside, path + "/link")
+  let parent = pin_dir(root)
+  defer unpin_dir(parent)
+  let dir = pin_dir(path)
+  defer unpin_dir(dir)
+  let cleared = try {
+    clear_fixture(parent, dir, path)
+    true
+  } catch {
+    _ => false
+  }
+  if @async.platform is Windows {
+    assert_false(cleared)
+    @fs.rmdir(path + "/link", recursive=false)
+  } else {
+    assert_true(cleared)
+  }
+  assert_eq(@fs.read_file(outside + "/keep").text(), "untouched")
+}

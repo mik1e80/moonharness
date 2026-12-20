@@ -16,5 +16,5 @@ import {
 supported_targets = "native"
 
 options(
-  "native-stub": [ "process_group.c", "windows_job.c" ],
+  "native-stub": [ "process_group.c", "windows_job.c", "fixture.c" ],
 )

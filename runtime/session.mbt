@@ -326,8 +326,13 @@ pub async fn run(
   }
   let directory = "\{@fs.realpath(output_root)}/\{run_id}"
   @fs.mkdir(directory, permission=0o700)
+  let parent = pin_dir(directory)
+  defer unpin_dir(parent)
   let fixture_directory = directory + "/fixture"
   @fs.mkdir(fixture_directory, permission=0o700)
+  let fixture = pin_dir(fixture_directory)
+  let mut pinned = true
+  defer (if pinned { unpin_dir(fixture) })
   let session : Session = {
     graph,
     config,
@@ -364,10 +369,12 @@ pub async fn run(
     failure = Some(session_failure("cancelled", "session interrupted"))
   }
   let cleaned = @async.protect_from_cancel(async fn() {
-    guard @fs.kind(fixture_directory, follow_symlink=false) is Directory else {
-      fail("refusing to traverse a replaced fixture directory")
+    clear_fixture(parent, fixture, fixture_directory)
+    unpin_dir(fixture)
+    pinned = false
+    if @async.platform is Windows {
+      @fs.rmdir(fixture_directory)
     }
-    @fs.rmdir(fixture_directory, recursive=true)
     true
   }) catch {
     error => {
