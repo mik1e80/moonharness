@@ -97,7 +97,17 @@ async fn start_child(
       cancel_handler=@process.graceful_cancel(timeout=grace),
       no_wait=true,
     )
-    let attachment = @winjob.attach(process.pid)
+    // The async waiter owns the original Windows handle until completion.
+    // Never yield between checking that waiter and opening the job handle.
+    let attachment = if @async.platform is Windows {
+      match (Ok(process.try_wait()) catch { error => Err(error) }) {
+        Ok(Some(_)) => Ok(0L)
+        Ok(None) => @winjob.attach(process.pid)
+        Err(error) => Err("cannot verify child process: \{error}")
+      }
+    } else {
+      Ok(0L)
+    }
     let job = attachment.unwrap_or(0L)
     if job > 0L {
       resources.push(() => close_job(job))

@@ -11,3 +11,11 @@ test "job setup errors retain operation and unsigned Windows code" {
     "AssignProcessToJobObject: Windows error 4294967295",
   )
 }
+
+///|
+test "a failed identity check is distinct from a job assignment error" {
+  assert_eq(
+    describe(-0x5_0000_0005L),
+    "verify child process identity: Windows error 5",
+  )
+}

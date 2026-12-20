@@ -12,6 +12,7 @@ fn describe(value : Int64) -> String {
     2L => "CreateJobObjectW"
     3L => "SetInformationJobObject"
     4L => "AssignProcessToJobObject"
+    5L => "verify child process identity"
     _ => "Windows job setup"
   }
   let code = packed & 0xffff_ffffL
