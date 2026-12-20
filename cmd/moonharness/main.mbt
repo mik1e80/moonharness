@@ -29,10 +29,27 @@ fn display_path(path : String) -> String {
 
 ///|
 async fn read_config(path : String) -> @harness.Config {
-  guard @fs.kind(path) is Regular else {
+  let kind = @fs.kind(path) catch {
+    error => {
+      if @async.is_being_cancelled() {
+        raise error
+      }
+      raise CliError(
+        "configuration does not exist or is inaccessible: \{Json(path).stringify()}",
+      )
+    }
+  }
+  guard kind is Regular else {
     raise CliError("configuration must be a regular local file")
   }
-  let input = @fs.open(path, mode=ReadOnly)
+  let input = @fs.open(path, mode=ReadOnly) catch {
+    error => {
+      if @async.is_being_cancelled() {
+        raise error
+      }
+      raise CliError("cannot open configuration: \{Json(path).stringify()}")
+    }
+  }
   defer input.close()
   guard input.kind() is Regular else {
     raise CliError("configuration must be a regular local file")

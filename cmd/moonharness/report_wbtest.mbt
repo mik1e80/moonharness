@@ -102,3 +102,22 @@ async test "CLI version is derived from the embedded module declaration" {
     module_version(@fs.read_file("moon.mod").text()),
   )
 }
+
+///|
+async test "missing configuration is a concise input error for all commands" {
+  let root = @fs.tmpdir(prefix="mh-missing-")
+  defer @fs.rmdir(root, recursive=true)
+  let path = root + "/missing file.json"
+  for verb in ["validate", "plan", "run"] {
+    let message = try {
+      ignore(command([verb, "--config", path]))
+      ""
+    } catch {
+      e => diagnostic(e)
+    }
+    assert_eq(
+      message,
+      "configuration does not exist or is inaccessible: \{Json(path).stringify()}",
+    )
+  }
+}
