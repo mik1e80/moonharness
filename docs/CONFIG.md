@@ -12,7 +12,7 @@
 | services[].ready | 省略时检查直接子进程仍在运行。指定时需要 kind 和 port |
 | ready.kind | tcp 或 http |
 | ready.host | 仅 127.0.0.1 或 ::1，默认 127.0.0.1 |
-| ready.port | 1–65535。同一配置中，固定就绪端点 (host, port) 必须唯一，TCP 与 HTTP 也不能共用同一端点 |
+| ready.port | 1–65535 或自 v0.1.6 起使用 "auto"。同一配置中，固定就绪端点 (host, port) 必须唯一，TCP 与 HTTP 也不能共用同一端点 |
 | ready.path | HTTP 请求路径，默认 / |
 | ready.status | HTTP 期望状态码，默认 200，范围 100–599 |
 | ready.timeout_ms | 默认 10000，范围 1–600000 |
@@ -30,3 +30,14 @@
 `ready.timeout_ms` 是单服务全部探测的共享预算。连接失败或 HTTP 状态不匹配后间隔 25 ms 重试。HTTP 首次请求可以使用全部剩余预算，过半仍未就绪时再启动一条探测任务，最多有两个并行请求。任一成功或到达期限就取消剩余任务。就绪路径应允许重复 GET。IPv6 地址填 `::1`，客户端以数值地址直连，Host 头使用方括号。IPv6 探测读取至 HTTP/1.0 或 1.1 响应头结束，最多 64 KiB。
 
 全局启动时间从调度开始计算。探针完成时间不晚于全局截止时间即可记为就绪，即使调度器稍后才读取结果。截止后完成的探针不会记为就绪。极短预算可能不足以创建进程，不能保证成功。
+
+## 动态端口（v0.1.6 开发版）
+
+将 TCP 或 HTTP 的 `ready.port` 写为 `"auto"`。MoonBit 类型接口用端口 0 表示同一语义，JSON 数字 0 仍无效。每个服务支持一个就绪端口。服务需自行绑定配置的回环地址和端口 0，保持监听，将操作系统分配的十进制端口写入同目录临时文件，再原子重命名到环境变量 `MOONHARNESS_PORT_FILE` 指定的位置。等待文件和探测共用就绪期限。
+
+下游可通过 `MOONHARNESS_DEP_<服务名>` 读取直接依赖的端口，场景可读取全部已就绪的 TCP 和 HTTP 服务端口。服务名保留原样，含连字符时请用语言的环境变量 API 读取。端口文件会随会话临时目录清理。固定端口仍需调用者保证独占。
+
+```sh
+moon build --target native cmd/moonharness examples/fixture
+moon run --target native cmd/moonharness -- run --config examples/auto.json -- _build/native/debug/build/examples/fixture/fixture.exe smoke auto
+```

@@ -11,7 +11,7 @@
 | Ubuntu 24.04 x86-64 | v0.1.5 [原生 CI](https://github.com/mik1e80/moonharness/actions/runs/50467946968) 和 [Linux 打包](https://github.com/mik1e80/moonharness/actions/runs/50467946995)。 |
 | Debian 13 x86-64 | v0.1.3 质量评估复核了公开二进制。报告记录 ELF 最高 glibc 符号版本为 GLIBC_2.34。其他发行版仍需实测。 |
 | Windows x64 | v0.1.4 已通过 [Mooncakes 独立项目导入验证](ACCEPTANCE.md)。v0.1.5 覆盖 Windows Job Object 回收和初始化错误诊断。没有 Windows 正式包。 |
-| macOS | macos-15 CI 包含 Native 构建、CLI、产物、并发启动和端到端测试。只管理直接子进程。 |
+| macOS | macos-15 CI 包含 Native 构建、CLI、产物、并发启动和端到端测试。v0.1.6 开发版要求 `/usr/bin/perl` 提供 POSIX::setsid，按进程组清理后代。孤儿由系统接管。 |
 
 ## Windows 进程树
 

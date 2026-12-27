@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## Unreleased (0.1.6)
+
+- Validate completed v1 reports and reject malformed latest results with exit code 2.
+- Record readiness diagnostics, scenario outcomes, per-stream byte counts and capture errors.
+- Accept service-published TCP/HTTP ports and pass dependency ports to consumers.
+- Manage macOS process groups using the system Perl POSIX launcher and check descendants in CI.
 
 - Report missing or inaccessible configuration files with their quoted paths and exit code 2.
 - Verify Windows child ownership and exit state before assigning jobs.

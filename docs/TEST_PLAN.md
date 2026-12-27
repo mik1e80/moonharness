@@ -29,7 +29,7 @@ Windows Native 已完成这组本地验证。GitHub Actions 在 Linux 运行同�
 
 Windows 上执行 `moon run --target native tests/reliability -- --windows-jobs`。测试先读取并确认后代 PID 存活，再分别模拟服务崩溃、场景超时和 CLI 被强制终止，检查后代退出。强制终止时不要求生成报告。
 
-macOS CI 使用 macos-15 运行 Native 构建、CLI 和产物测试、并发冷启动及端到端场景。进程组与 Job Object 专项分别在 Linux 和 Windows 运行。
+macOS CI 使用 macos-15 运行 Native 构建、CLI 和产物测试、并发冷启动及端到端场景。进程组与 Job Object 专项分别在 Linux、macOS 和 Windows 运行。
 
 Linux 进程组专项验证
 
@@ -48,3 +48,5 @@ moon run --target native tests/reliability -- --check-proc
 ```
 
 [v0.1.0 的 Linux CI](https://github.com/mik1e80/moonharness/actions/runs/46644603790) 通过了首版检查，未包含 v0.1.2 新增的报告选择测试。该次运行归档三服务及进程组验证的 JSON 报告。[可运行示例](../examples/README.md) 提供单服务、三服务和故障回滚的命令，其中单服务和故障回滚已在 Windows Native 上分别验证预期退出状态、根因、阻断和回收。
+
+v0.1.6 的 report_wbtest 覆盖损坏的最新报告，probe_wbtest 覆盖 503 和缺失或非法的端口文件。tests/e2e 增加动态端口传递、场景非零退出、超时、依赖崩溃取消和双流日志计数。tests/process_group 在 Linux 和 macOS 分别检查就绪超时、场景超时、服务崩溃、SIGINT 和 SIGTERM。

@@ -6,7 +6,7 @@ The v0.1.0 release covers strict local configuration, stable DAG scheduling, TCP
 
 ## Follow-up
 
-- Evaluate allocation of dynamic ports without introducing a probe race.
+- Extend the single published readiness port protocol to named endpoints when needed.
 - Broaden platform validation and assess additional process-tree containment mechanisms.
 - Add scenario composition or assertion APIs only where real consumers need them.
 

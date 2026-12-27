@@ -13,3 +13,12 @@ The managed programs receive MOONHARNESS_FIXTURE_DIR. Use it for temporary input
 If the global startup deadline expires, each outstanding startup attempt gets a `startup_timed_out` event and a flag in services.json. A single outstanding service is named in failure.service. Multiple simultaneous attempts have no unique root. The affected list includes their transitive dependents once in plan order. Independent services waiting for a slot remain not_started. Cleanup errors take precedence over the timed_out status.
 
 The embedded runtime snapshots service arguments and dependencies, validates typed configurations and rejects empty scenario executables and NUL arguments before creating a session. Fixed readiness endpoints must be unique.
+
+## 0.1.6 development API
+
+The JSON report stays at version 1. Consumers reading older files should allow missing additions. MoonBit callers constructing public records must supply the new fields `Failure.probe : Json?` and `RunReport.scenario : Json`.
+
+- Readiness failures include a probe object with kind, endpoint, elapsed_ms, attempts and the last completed failure when available. HTTP status mismatches include expected_status and actual_status. See services.json for each active probe at a global deadline.
+- The scenario status is not_requested, not_started, passed, failed, timed_out, cancelled or spawn_failed. A cancelled scenario can identify an interrupted session or dependency_crashed with the service name. exit_code is null without a natural exit. stop_exit_code records the observed cleanup result separately. The legacy scenario_exit_code still describes natural exits.
+- Started scenarios include stdout_log, stderr_log and logs. Each service row also reports logs. Both stdout and stderr record written_bytes, discarded_bytes, truncated, drained and an optional error. A failed drain can leave partial counts.
+- The CLI checks the v1 envelope, timeline and failure shape for explicit files and the newest completion marker. Corruption returns 2 without printing an older run. A valid report of a failed run is still readable with exit 0.
