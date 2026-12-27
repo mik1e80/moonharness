@@ -151,3 +151,126 @@ async test "report rejects corrupt latest without silently falling back" {
     assert_true(rejected)
   }
 }
+
+///|
+test "current and legacy v1 reports validate known typed fields" {
+  let legacy =
+    #|{"version":1,"run_id":"legacy","success":true,"events":[{"sequence":0,"timestamp_ms":"0","event":"session_started"},{"sequence":1,"timestamp_ms":"18446744073709551615","event":"session_finished"}],"scenario_exit_code":0}
+  let current =
+    #|{"version":1,"run_id":"run","success":false,"failure":{"phase":"readiness","message":"deadline","affected":["api"],"service":"db","exit_code":-1,"probe":{"kind":"http","endpoint":"127.0.0.1:1/","port":1,"attempts":3,"elapsed_ms":300,"actual_status":503,"expected_status":200,"last_error":"status mismatch"}},"events":[{"sequence":0,"timestamp_ms":"1","event":"session_started"},{"sequence":1,"timestamp_ms":"2","event":"session_finished","detail":"done"}],"scenario":{"status":"not_started","exit_code":null}}
+  let passed =
+    #|{"version":1,"run_id":"run","success":true,"events":[{"sequence":0,"timestamp_ms":"1","event":"session_started"},{"sequence":1,"timestamp_ms":"2","event":"session_finished"}],"scenario_exit_code":0,"scenario":{"status":"passed","exit_code":0,"stop_exit_code":0,"stdout_log":"scenario.stdout.log","stderr_log":"scenario.stderr.log","logs":{"stdout":{"written_bytes":1048576,"discarded_bytes":10,"truncated":true,"drained":true},"stderr":{"written_bytes":0,"discarded_bytes":0,"truncated":false,"drained":true}}}}
+  for input in [legacy, current, passed] {
+    assert_true(valid_report(@json.parse(input)))
+  }
+  for
+    bad in [
+      legacy.replace(old="18446744073709551615", new="18446744073709551616"),
+      legacy.replace(
+        old="\"timestamp_ms\":\"0\"",
+        new="\"timestamp_ms\":\"not integer\"",
+      ),
+      legacy.replace(
+        old="\"timestamp_ms\":\"0\"",
+        new="\"timestamp_ms\":\"01\"",
+      ),
+      legacy.replace(
+        old="\"scenario_exit_code\":0",
+        new="\"scenario_exit_code\":1.5",
+      ),
+      current.replace(
+        old="\"affected\":[\"api\"]",
+        new="\"affected\":[17,null]",
+      ),
+      current.replace(old="\"phase\":\"readiness\"", new="\"phase\":\"\""),
+      current.replace(old="\"message\":\"deadline\"", new="\"message\":\"\""),
+      current.replace(old="\"service\":\"db\"", new="\"service\":1"),
+      current.replace(old="\"exit_code\":-1", new="\"exit_code\":2147483648"),
+      current.replace(old="\"attempts\":3", new="\"attempts\":-1"),
+      current.replace(
+        old="\"actual_status\":503",
+        new="\"actual_status\":false",
+      ),
+      current.replace(old="\"detail\":\"done\"", new="\"detail\":null"),
+      current.replace(
+        old="{\"status\":\"not_started\",\"exit_code\":null}",
+        new="false",
+      ),
+      current.replace(old="\"exit_code\":null", new="\"exit_code\":\"null\""),
+      current.replace(
+        old="\"status\":\"not_started\"",
+        new="\"status\":\"invented\"",
+      ),
+      passed.replace(
+        old="\"written_bytes\":1048576",
+        new="\"written_bytes\":-1",
+      ),
+      passed.replace(old="\"truncated\":true", new="\"truncated\":1"),
+    ] {
+    assert_false(valid_report(@json.parse(bad)), msg=bad)
+  }
+}
+
+///|
+async test "report rejects oversized and non-regular local input" {
+  let root = @fs.tmpdir(prefix="mh-report-bound-")
+  defer @fs.rmdir(root, recursive=true)
+  let large = root + "/large.json"
+  {
+    let file = @fs.create(large)
+    defer file.close()
+    file.write_at(b"x", position=ReportLimit.to_int64())
+  }
+  let too_large = try {
+    ignore(read_report(large))
+    ""
+  } catch {
+    e => diagnostic(e)
+  }
+  assert_true(too_large.has_prefix("report exceeds 16 MiB:"))
+
+  let nonregular = try {
+    ignore(read_report(root))
+    ""
+  } catch {
+    e => diagnostic(e)
+  }
+  assert_true(nonregular.has_prefix("report must be a regular local file:"))
+  let regular = root + "/regular.json"
+  @fs.write_file(regular, "{}")
+  let encoded = regular + "\u0000"
+  // A changed file size must fail rather than yield a partial report.
+  let data = FixedArray::make(1, b'\x00')
+  assert_eq(read_report_raw(encoded, @utf8.encode(encoded), data, 1), -1)
+  if @async.platform is Linux || @async.platform is MacOS {
+    let link = root + "/link.json"
+    @fs.symlink(target=regular, link)
+    defer @fs.remove(link)
+    let rejected_link = try {
+      ignore(read_report(link))
+      false
+    } catch {
+      CliError(_) => true
+      e => raise e
+    }
+    assert_true(rejected_link)
+    let fifo = root + "/fifo"
+    assert_eq(@process.run("mkfifo", [fifo]), 0)
+    defer @fs.remove(fifo)
+    let rejected_fifo = try {
+      ignore(read_report(fifo))
+      false
+    } catch {
+      CliError(_) => true
+      e => raise e
+    }
+    assert_true(rejected_fifo)
+    // Also verify the native open itself cannot hang if the pathname changes
+    // between the preflight metadata lookup and the actual open.
+    let terminated = fifo + "\u0000"
+    assert_eq(
+      read_report_raw(terminated, @utf8.encode(terminated), data, 1),
+      -1,
+    )
+  }
+}
