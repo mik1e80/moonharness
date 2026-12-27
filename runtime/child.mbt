@@ -161,6 +161,12 @@ async fn start_child(
     ]
     let child = { process, drains, job, streams, }
     register(child)
+    // Alive must refer to the managed group, not the Darwin launcher.
+    if @async.platform is MacOS {
+      while process.try_wait() is None && !group_exists(process.pid, 0) {
+        @async.sleep(1)
+      }
+    }
     if attachment is Err(message) {
       raise JobError(message)
     }

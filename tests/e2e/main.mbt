@@ -285,7 +285,9 @@ async fn verify_cases() -> Unit {
     }
     let (brief, _) = @runtime.run(limited, [])
     let ready = brief.events.any(event => event.event == "service_ready")
-    assert_eq(ready, brief.success)
+    if ready != brief.success {
+      fail(brief.to_json().stringify())
+    }
     if brief.failure is Some(failure) {
       assert_eq(failure.phase, "startup")
       assert_eq(failure.service, Some("one"))
