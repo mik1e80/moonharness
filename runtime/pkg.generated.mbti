@@ -28,6 +28,7 @@ pub(all) struct Failure {
   message : String
   exit_code : Int32?
   affected : Array[String]
+  probe : @json.Json?
 }
 pub fn Failure::to_json(Self) -> @json.Json
 pub impl @json.ToJson for Failure

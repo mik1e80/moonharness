@@ -8,6 +8,7 @@ priv struct Session {
   children : Array[Child?]
   resources : Array[() -> Unit]
   probes : Array[@async.Task[(Bool, Int64)]?]
+  traces : Array[Trace]
   mut scenario : Child?
   mut scenario_exit : Int32?
 }
@@ -54,14 +55,15 @@ async fn Session::startup(
         }
         let name = self.config.services[i].name
         if !ready {
-          return Some(
-            service_failure(
+          return Some({
+            ..service_failure(
               self.graph,
               name,
               "readiness",
               "readiness deadline exceeded",
             ),
-          )
+            probe: Some(Json::object(self.traces[i].fields)),
+          })
         }
         self.probes[i] = None
         schedule.ready(i)
@@ -116,7 +118,7 @@ async fn Session::startup(
       self.probes[i] = Some(
         group.spawn(
           async fn() {
-            let ready = wait_ready(service.ready)
+            let ready = wait_ready(service.ready, trace=self.traces[i])
             (ready, @async.now())
           },
           no_wait=true,
@@ -342,6 +344,7 @@ pub async fn run(
     children: Array::make(count, None),
     resources: [],
     probes: Array::make(count, None),
+    traces: Array::makei(count, _ => new_trace()),
     scenario: None,
     scenario_exit: None,
   }

@@ -53,7 +53,11 @@ async fn exercise_http(host : String, server : @http.Server) -> Unit {
       calls.val = 0
       assert_true(wait_ready(Http(host, port, "/hang", 200, 1200)))
       assert_true(calls.val >= 2)
-      assert_false(wait_ready(Http(host, port, "/never", 200, 300)))
+      let trace = new_trace()
+      assert_false(wait_ready(Http(host, port, "/never", 200, 300), trace~))
+      assert_true(trace.attempts > 1)
+      assert_eq(trace.fields.get("actual_status"), Some(Json(503)))
+      assert_eq(trace.fields.get("expected_status"), Some(Json(200)))
     }
   })
 }

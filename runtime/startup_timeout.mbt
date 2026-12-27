@@ -42,6 +42,7 @@ fn startup_timeout(
     },
     message: "session startup deadline exceeded",
     exit_code: None,
+    probe: None,
     affected,
   }
 }

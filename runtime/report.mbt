@@ -15,6 +15,7 @@ pub(all) struct Failure {
   message : String
   exit_code : Int32?
   affected : Array[String]
+  probe : Json?
 }
 
 ///|
@@ -57,6 +58,7 @@ fn service_failure(
     message,
     exit_code,
     affected: graph.affected(service).unwrap_or([]),
+    probe: None,
   }
 }
 
@@ -66,7 +68,7 @@ fn session_failure(
   message : String,
   exit_code? : Int32,
 ) -> Failure {
-  { phase, service: None, message, exit_code, affected: [], }
+  { phase, service: None, message, exit_code, affected: [], probe: None, }
 }
 
 ///|
@@ -110,6 +112,7 @@ pub impl ToJson for Failure with fn to_json(self) {
   }
   json_optional(fields, "service", self.service)
   json_optional(fields, "exit_code", self.exit_code)
+  json_optional(fields, "probe", self.probe)
   Json::object(fields)
 }
 

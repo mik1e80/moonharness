@@ -114,6 +114,7 @@ async test "sidecar publication errors prevent a successful completion marker" {
       children: [None],
       resources: [],
       probes: [None],
+      traces: [new_trace()],
       scenario: None,
       scenario_exit: None,
     }
