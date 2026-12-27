@@ -34,7 +34,9 @@ async test "log capture propagates a write failure" {
     let process = @process.spawn(group, program, args, stdout=sink)
     let closed = @fs.open(directory + "/log", mode=ReadOnly)
     defer closed.close()
-    let result = Some(capture(input, closed)) catch { _ => None }
+    let stats = stream_stats()
+    let result = Some(capture(input, closed, stats)) catch { _ => None }
+    assert_true(stats.error is Some(_) && stats.dropped > 0L && stats.finished)
     assert_eq(result, None)
     process.wait()
   })
@@ -125,6 +127,7 @@ async test "sidecar publication errors prevent a successful completion marker" {
       failure: None,
       events: [],
       scenario_exit_code: None,
+      scenario: Json::null(),
     }
     let result = Some(session.publish(report)) catch { _ => None }
     assert_eq(result, None)

@@ -400,7 +400,69 @@ pub async fn run(
     failure,
     events: session.events,
     scenario_exit_code: session.scenario_exit,
+    scenario: session.scenario_result(failure, !command.is_empty()),
   }
   let report_path = @async.protect_from_cancel(() => session.publish(report))
   (report, report_path)
+}
+
+///|
+fn Session::scenario_result(
+  self : Session,
+  failure : Failure?,
+  requested : Bool,
+) -> Json {
+  let fields : Map[String, Json] = {
+    "exit_code": match self.scenario_exit {
+      Some(code) => Json(code)
+      None => Json::null()
+    },
+  }
+  let status = if !requested {
+    "not_requested"
+  } else if self.scenario_exit is Some(code) {
+    if code == 0 {
+      "passed"
+    } else {
+      "failed"
+    }
+  } else if !self.events.any(e => e.event == "scenario_starting") {
+    "not_started"
+  } else if failure is Some(cause) {
+    if cause.phase == "cancelled" {
+      fields["reason"] = "interrupted"
+      "cancelled"
+    } else if cause.service is Some(name) {
+      fields["reason"] = "dependency_crashed"
+      fields["service"] = Json(name)
+      "cancelled"
+    } else if cause.message == "scenario deadline exceeded" {
+      "timed_out"
+    } else {
+      fields["reason"] = Json(cause.message)
+      if self.scenario is None {
+        "spawn_failed"
+      } else {
+        "failed"
+      }
+    }
+  } else {
+    "unknown"
+  }
+  fields["status"] = Json(status)
+  if self.scenario is Some(child) {
+    fields["stdout_log"] = "scenario.stdout.log"
+    fields["stderr_log"] = "scenario.stderr.log"
+    fields["logs"] = child.logs()
+    for e in self.events {
+      if e.event == "stopped" && e.service is None && e.detail is Some(code) {
+        fields["stop_exit_code"] = Json(
+          @string.parse_int(code) catch {
+            _ => return Json::object(fields)
+          },
+        )
+      }
+    }
+  }
+  Json::object(fields)
 }

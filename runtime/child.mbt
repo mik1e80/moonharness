@@ -17,35 +17,69 @@ priv struct Child {
   job : Int64
   process : @process.Process
   drains : Array[@async.Task[Bool]]
+  streams : Array[StreamStats]
 }
 
 ///|
-async fn capture(input : @process.ReadFromProcess, output : @fs.File) -> Bool {
-  let mut kept = 0
-  let mut truncated = false
-  while input.read_some(max_len=8192) is Some(chunk) {
-    let size = (LogLimit - kept).min(chunk.length())
-    if size > 0 {
-      let written = try {
-        output.write_at(chunk[:size], position=kept.to_int64())
-        true
-      } catch {
-        _ => false
-      }
-      if !written {
-        // Drain the pipe so that disk errors cannot stall the child.
-        while input.read_some(max_len=8192) is Some(_) {
-          ()
-        }
-        fail("captured log write failed")
-      }
-      kept += size
-    }
-    if size < chunk.length() {
-      truncated = true
-    }
+priv struct StreamStats {
+  mut kept : Int32
+  mut dropped : Int64
+  mut error : String?
+  mut finished : Bool
+}
+
+///|
+fn stream_stats() -> StreamStats {
+  { kept: 0, dropped: 0L, error: None, finished: false, }
+}
+
+///|
+fn StreamStats::snapshot(self : StreamStats) -> Json {
+  let fields : Map[String, Json] = {
+    "written_bytes": Json(self.kept),
+    "discarded_bytes": Json::number(self.dropped.to_double()),
+    "truncated": Json(self.dropped > 0L),
+    "drained": Json(self.finished),
   }
-  truncated
+  json_optional(fields, "error", self.error)
+  Json::object(fields)
+}
+
+///|
+fn Child::logs(self : Child) -> Json {
+  { "stdout": self.streams[0].snapshot(), "stderr": self.streams[1].snapshot() }
+}
+
+///|
+async fn capture(
+  input : @process.ReadFromProcess,
+  output : @fs.File,
+  stats : StreamStats,
+) -> Bool {
+  while input.read_some(max_len=8192) is Some(chunk) {
+    let size = if stats.error is Some(_) {
+      0
+    } else {
+      (LogLimit - stats.kept).min(chunk.length())
+    }
+    if size > 0 {
+      try {
+        output.write_at(chunk[:size], position=stats.kept.to_int64())
+        stats.kept += size
+      } catch {
+        e => {
+          stats.error = Some("\{e}")
+          stats.dropped += size.to_int64()
+        }
+      }
+    }
+    stats.dropped += (chunk.length() - size).to_int64()
+  }
+  stats.finished = true
+  if stats.error is Some(message) {
+    fail(message)
+  }
+  stats.dropped > 0L
 }
 
 ///|
@@ -112,19 +146,20 @@ async fn start_child(
     if job > 0L {
       resources.push(() => close_job(job))
     }
+    let streams = [stream_stats(), stream_stats()]
     let drains = [
       group.spawn(
-        async fn() { capture(stdout, output) },
+        async fn() { capture(stdout, output, streams[0]) },
         no_wait=true,
         allow_failure=true,
       ),
       group.spawn(
-        async fn() { capture(stderr, errors) },
+        async fn() { capture(stderr, errors, streams[1]) },
         no_wait=true,
         allow_failure=true,
       ),
     ]
-    let child = { process, drains, job, }
+    let child = { process, drains, job, streams, }
     register(child)
     if attachment is Err(message) {
       raise JobError(message)
@@ -144,12 +179,27 @@ async fn Child::stop(self : Child, grace : Int32) -> Int32? {
 async fn Child::log_status(self : Child) -> String {
   let status = @async.with_timeout_opt(500, async fn() {
     let mut truncated = false
-    for drain in self.drains {
-      if drain.wait() {
+    let mut failed = false
+    for i, drain in self.drains {
+      let cut = drain.wait() catch {
+        e => {
+          if @async.is_being_cancelled() {
+            raise e
+          }
+          if self.streams[i].error is None {
+            self.streams[i].error = Some("\{e}")
+          }
+          failed = true
+          false
+        }
+      }
+      if cut {
         truncated = true
       }
     }
-    if truncated {
+    if failed {
+      "write_error"
+    } else if truncated {
       "truncated"
     } else {
       "complete"

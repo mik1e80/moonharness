@@ -40,6 +40,7 @@ pub(all) struct RunReport {
   failure : Failure?
   events : Array[Event]
   scenario_exit_code : Int32?
+  scenario : @json.Json
 }
 pub fn RunReport::to_json(Self) -> @json.Json
 pub impl @json.ToJson for RunReport

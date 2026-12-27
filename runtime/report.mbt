@@ -26,6 +26,7 @@ pub(all) struct RunReport {
   failure : Failure?
   events : Array[Event]
   scenario_exit_code : Int32?
+  scenario : Json
 }
 
 ///|
@@ -123,6 +124,7 @@ pub impl ToJson for RunReport with fn to_json(self) {
     "run_id": Json(self.run_id),
     "success": Json(self.success),
     "events": Json(self.events),
+    "scenario": self.scenario,
   }
   json_optional(fields, "failure", self.failure)
   json_optional(fields, "scenario_exit_code", self.scenario_exit_code)

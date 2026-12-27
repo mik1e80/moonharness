@@ -72,6 +72,7 @@ async fn Session::service_snapshot(self : Session, report : RunReport) -> Json {
     }
     if self.children[index] is Some(child) {
       fields["pid"] = Json(child.process.pid)
+      fields["logs"] = child.logs()
     }
     if last_transition is Some(timestamp) {
       fields["last_transition_ms"] = Json(timestamp.to_string())

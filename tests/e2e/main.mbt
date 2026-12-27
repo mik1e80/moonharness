@@ -131,6 +131,18 @@ async fn verify_cases() -> Unit {
   let (success, path) = run_fixture(config, [program, "smoke"])
   guard success.success else { fail(success.to_json().stringify()) }
   assert_eq(success.scenario_exit_code, Some(0))
+  assert_true(
+    success.scenario
+    is {
+      "status": "passed",
+      "logs": {
+        "stdout": { "drained": true, .. },
+        "stderr": { "discarded_bytes": 0, .. },
+        ..
+      },
+      ..
+    },
+  )
   assert_reaped(success)
   let raw = @fs.read_file(path).text()
   assert_true(raw.contains("\"success\":true"))
@@ -148,6 +160,41 @@ async fn verify_cases() -> Unit {
     ready[1].sequence < api_start.sequence,
   )
   println("PASS successful DAG, HTTP scenario and reverse shutdown")
+  let basic = @harness.parse_config(
+    @fs.read_file("examples/basic/config.json").text(),
+  )
+  let basic = { ..basic, services: basic.services.map(s => { ..s, program, }), }
+  let (large, _) = @runtime.run(basic, [program, "large-log"])
+  assert_true(
+    large.scenario
+    is {
+      "logs": {
+        "stdout": {
+          "written_bytes": 1048576,
+          "truncated": true,
+          "discarded_bytes": Number(n, ..),
+          ..
+        },
+        "stderr": { "truncated": false, .. },
+        ..
+      },
+      ..
+    } &&
+    n > 0,
+  )
+  let (expired, _) = @runtime.run(
+    { ..basic, limits: { ..basic.limits, scenario_timeout_ms: 300, }, },
+    [program, "idle"],
+  )
+  assert_true(
+    expired.scenario is { "status": "timed_out", "exit_code": Null, .. },
+  )
+  let (failed, _) = @runtime.run(basic, [program, "fail"])
+  assert_true(
+    failed.scenario is { "status": "failed", "exit_code": Number(code, ..), .. } &&
+    code != 0,
+  )
+  println("PASS independent log limits, scenario timeout and nonzero exit")
 
   let (early, early_path) = run_fixture(
     with_service(config, "auth", ["fail"]),
@@ -212,6 +259,16 @@ async fn verify_cases() -> Unit {
   assert_eq(cause.service, Some("storage"))
   assert_true(cause.exit_code is Some(code) && code != 0)
   assert_reaped(crashed)
+  assert_true(
+    crashed.scenario
+    is {
+      "status": "cancelled",
+      "reason": "dependency_crashed",
+      "service": "storage",
+      "stdout_log": "scenario.stdout.log",
+      ..
+    },
+  )
   println("PASS running dependency crash stops scenario and other services")
 
   for budget in [5, 10, 25] {
