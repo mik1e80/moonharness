@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/core/json",
   "mik1e80/moonharness/internal/winjob",
   "mik1e80/moonharness" @harness,
   "mik1e80/moonharness/runtime",

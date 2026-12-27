@@ -160,7 +160,7 @@ async fn command(args : ArrayView[String]) -> Int32 {
     }
     ["report", path] => {
       let path = if path == "--latest" { latest_report() } else { path }
-      println(@fs.read_file(path).text())
+      println(read_report(path))
       0
     }
     ["validate", "--config", path] => {
@@ -220,4 +220,54 @@ async fn main {
   if code != 0 {
     exit_process(code)
   }
+}
+
+///|
+fn valid_report(value : Json) -> Bool {
+  guard value is Object(fields) &&
+    fields.get("version") is Some(Number(1.0, ..)) &&
+    fields.get("run_id") is Some(String(id)) &&
+    !id.is_empty() &&
+    fields.get("events") is Some(Array(events)) else {
+    return false
+  }
+  guard events.length() >= 2 else { return false }
+  for i, item in events {
+    guard item is Object(event) &&
+      event.get("sequence") is Some(Number(n, ..)) &&
+      n == i.to_double() &&
+      event.get("timestamp_ms") is Some(String(_)) &&
+      event.get("event") is Some(String(name)) &&
+      !name.is_empty() else {
+      return false
+    }
+    if (i == 0 && name != "session_started") ||
+      (i == events.length() - 1 && name != "session_finished") {
+      return false
+    }
+  }
+  match (fields.get("success"), fields.get("failure")) {
+    (Some(True), None) => true
+    (Some(False), Some(Object(f))) =>
+      f.get("phase") is Some(String(_)) &&
+      f.get("message") is Some(String(_)) &&
+      f.get("affected") is Some(Array(_))
+    _ => false
+  }
+}
+
+///|
+async fn read_report(path : String) -> String {
+  let input = @fs.read_file(path).text() catch {
+    _ => raise CliError("cannot read report: \{display_path(path)}")
+  }
+  let parsed = @json.parse(input, reject_duplicate_keys=true) catch {
+    _ => Json::null()
+  }
+  guard valid_report(parsed) else {
+    raise CliError(
+      "invalid or unsupported MoonHarness report: \{display_path(path)}",
+    )
+  }
+  input
 }

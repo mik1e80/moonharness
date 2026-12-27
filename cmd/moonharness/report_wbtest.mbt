@@ -121,3 +121,33 @@ async test "missing configuration is a concise input error for all commands" {
     )
   }
 }
+
+///|
+async test "report rejects corrupt latest without silently falling back" {
+  let root = @fs.tmpdir(prefix="mh-invalid-")
+  defer @fs.rmdir(root, recursive=true)
+  @fs.mkdir(root + "/run")
+  let file = root + "/run/report.json"
+  let valid =
+    #|{"version":1,"run_id":"run","success":true,"events":[{"sequence":0,"timestamp_ms":"1","event":"session_started"},{"sequence":1,"timestamp_ms":"2","event":"session_finished"}]}
+  @fs.write_file(file, valid)
+  assert_eq(read_report(file), valid)
+  for
+    bad in [
+      "{",
+      "{\"version\":1,\"services\":[]}",
+      valid.replace(old=":1,", new=":2,"),
+      valid.replace(old="true", new="false"),
+      valid.replace(old="session_finished", new="partial"),
+    ] {
+    @fs.write_file(file, bad)
+    let rejected = try {
+      ignore(read_report(latest_report(root~)))
+      false
+    } catch {
+      CliError(_) => true
+      e => raise e
+    }
+    assert_true(rejected)
+  }
+}
