@@ -24,6 +24,7 @@ async fn serve(
   role : String,
   port : Int32,
   publish? : String,
+  port_file? : String,
   auth~ : Int32 = 18081,
   storage~ : Int32 = 18082,
 ) -> Unit {
@@ -32,8 +33,12 @@ async fn serve(
     reuse_addr=port != 0,
   )
   defer server.close()
-  if publish is Some(directory) {
-    let file = directory + "/" + role + ".port"
+  let target = if port_file is Some(_) {
+    port_file
+  } else {
+    publish.map(d => d + "/" + role + ".port")
+  }
+  if target is Some(file) {
     @fs.write_file(
       file + ".tmp",
       server.addr.port().to_string(),
@@ -65,6 +70,20 @@ async fn published_port(directory : String, role : String) -> Int32 {
 ///|
 async fn main {
   match @env.args()[1:] {
+    ["auto", role] => {
+      let file = @env.get_env_var("MOONHARNESS_PORT_FILE").unwrap()
+      if role == "api" {
+        serve(
+          role,
+          0,
+          port_file=file,
+          auth=dependency("auth"),
+          storage=dependency("storage"),
+        )
+      } else {
+        serve(role, 0, port_file=file)
+      }
+    }
     ["dynamic", "api", directory] =>
       serve(
         "api",
@@ -93,6 +112,7 @@ async fn main {
     ["smoke", .. ports] => {
       let port = match ports {
         [] => 18080
+        ["auto"] => dependency("api")
         ["dynamic", directory] => published_port(directory, "api")
         [value] => @string.parse_int(value)
         _ => fail("expected at most one API port")
@@ -147,4 +167,9 @@ async fn main {
     [role, port] => serve(role, @string.parse_int(port))
     _ => fail("expected a service role and port, or a fixture command")
   }
+}
+
+///|
+fn dependency(name : String) -> Int32 raise {
+  @string.parse_int(@env.get_env_var("MOONHARNESS_DEP_" + name).unwrap())
 }

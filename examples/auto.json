@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "services": [
+    {
+      "name": "auth",
+      "program": "_build/native/debug/build/examples/fixture/fixture.exe",
+      "args": [
+        "auto",
+        "auth"
+      ],
+      "ready": {
+        "kind": "tcp",
+        "port": "auto"
+      }
+    },
+    {
+      "name": "storage",
+      "program": "_build/native/debug/build/examples/fixture/fixture.exe",
+      "args": [
+        "auto",
+        "storage"
+      ],
+      "ready": {
+        "kind": "http",
+        "port": "auto",
+        "path": "/health"
+      }
+    },
+    {
+      "name": "api",
+      "program": "_build/native/debug/build/examples/fixture/fixture.exe",
+      "args": [
+        "auto",
+        "api"
+      ],
+      "depends_on": [
+        "auth",
+        "storage"
+      ],
+      "ready": {
+        "kind": "http",
+        "port": "auto",
+        "path": "/health"
+      }
+    }
+  ]
+}

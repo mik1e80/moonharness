@@ -1,4 +1,20 @@
 ///|
+test "automatic ports do not collide and literal JSON zero remains invalid" {
+  let input =
+    #|{"version":1,"services":[{"name":"a","program":"x","ready":{"kind":"tcp","port":"auto"}},{"name":"b","program":"x","ready":{"kind":"http","port":"auto"}}]}
+  let config = @moonharness.parse_config(input)
+  ignore(config.validate())
+  assert_true(config.services[0].ready is Tcp(_, 0, _))
+  let rejected = try {
+    ignore(@moonharness.parse_config(input.replace(old="\"auto\"", new="0")))
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(rejected)
+}
+
+///|
 test "dependency layers, teardown order and transitive impact" {
   let config = @moonharness.parse_config(
     (

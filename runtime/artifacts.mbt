@@ -23,7 +23,7 @@ async fn Session::service_snapshot(self : Session, report : RunReport) -> Json {
       "name": Json(service.name),
       "depends_on": Json(service.depends_on),
     }
-    if self.traces[index].attempts > 0 {
+    if self.traces[index].fields.contains("kind") {
       fields["probe"] = Json::object(self.traces[index].fields)
     }
     let mut status = "not_started"

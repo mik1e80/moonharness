@@ -1,4 +1,21 @@
 ///|
+async test "automatic readiness shares deadline and rejects malformed ports" {
+  let root = @fs.tmpdir(prefix="mh-port-")
+  defer @fs.rmdir(root, recursive=true)
+  let file = root + "/port"
+  let trace = new_trace()
+  assert_false(wait_ready(Tcp("127.0.0.1", 0, 50), file~, trace~))
+  assert_eq(
+    trace.fields.get("last_error"),
+    Some(Json("waiting for service port")),
+  )
+  @fs.write_file(file, "65536")
+  assert_false(wait_ready(Tcp("127.0.0.1", 0, 500), file~, trace~))
+  assert_eq(trace.fields.get("last_error"), Some(Json("invalid port file")))
+  assert_eq(trace.attempts, 0)
+}
+
+///|
 test "probe completion uses an inclusive deadline independent of polling" {
   assert_true(within_startup_budget(99L, 100L))
   assert_true(within_startup_budget(100L, 100L))

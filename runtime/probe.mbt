@@ -45,6 +45,7 @@ async fn probe_once(probe : @harness.Probe, trace : Trace) -> Bool {
 async fn wait_ready(
   probe : @harness.Probe,
   trace~ : Trace = new_trace(),
+  file~ : String = "",
 ) -> Bool {
   let start = @async.now()
   defer trace.fields.set("elapsed_ms", Json((@async.now() - start).to_int()))
@@ -65,6 +66,24 @@ async fn wait_ready(
     Tcp(_, _, timeout) | Http(_, _, _, _, timeout) => timeout
   }
   let result = @async.with_timeout_opt(timeout, async fn() {
+    let probe : @harness.Probe = match probe {
+      Tcp(h, 0, t) => Tcp(h, published_port(file, trace), t)
+      Http(h, 0, path, status, t) =>
+        Http(h, published_port(file, trace), path, status, t)
+      _ => probe
+    }
+    match probe {
+      Tcp(_, 0, _) | Http(_, 0, _, _, _) => return false
+      Tcp(h, p, _) => {
+        trace.fields["port"] = Json(p)
+        trace.fields["endpoint"] = Json(authority(h, p))
+      }
+      Http(h, p, path, _, _) => {
+        trace.fields["port"] = Json(p)
+        trace.fields["endpoint"] = Json(authority(h, p) + path)
+      }
+      Alive => ()
+    }
     @async.with_task_group(async fn(group) {
       let done : @async.Queue[Unit] = @async.Queue(kind=DiscardOldest(1))
       group.spawn_bg(no_wait=true, async fn() {
@@ -81,8 +100,9 @@ async fn wait_ready(
       }
       done.get()
     })
+    true
   })
-  result is Some(_)
+  result is Some(true)
 }
 
 ///|

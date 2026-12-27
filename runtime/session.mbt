@@ -103,7 +103,7 @@ async fn Session::startup(
             )
           },
           self.resources,
-          self.fixture_directory,
+          self.environment(Some(service)),
         )
       }) catch {
         error =>
@@ -118,7 +118,11 @@ async fn Session::startup(
       self.probes[i] = Some(
         group.spawn(
           async fn() {
-            let ready = wait_ready(service.ready, trace=self.traces[i])
+            let ready = wait_ready(
+              service.ready,
+              trace=self.traces[i],
+              file=self.port_file(service.name),
+            )
             (ready, @async.now())
           },
           no_wait=true,
@@ -159,7 +163,7 @@ async fn Session::execute(
       self.config.limits.shutdown_grace_ms,
       child => self.scenario = Some(child),
       self.resources,
-      self.fixture_directory,
+      self.environment(None),
     )
     for ;; {
       if self.crashed("scenario") is Some(failure) {

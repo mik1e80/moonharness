@@ -92,7 +92,7 @@ async fn start_child(
   grace : Int32,
   register : (Child) -> Unit,
   resources : Array[() -> Unit],
-  fixture_directory : String,
+  environment : Map[String, String],
 ) -> Child {
   let (stdout, stdout_target) = @process.read_from_process()
   resources.push(() => stdout.close())
@@ -119,13 +119,13 @@ async fn start_child(
     Some(path) => Some(@fs.realpath(path)[:])
   }
   let (program, args) = launch_command(program, args)
-  @async.protect_from_cancel(async fn() {
+  let child = @async.protect_from_cancel(async fn() {
     let process = @process.spawn(
       group,
       program,
       args,
       cwd?=working,
-      extra_env=Map([("MOONHARNESS_FIXTURE_DIR", fixture_directory)]),
+      extra_env=environment,
       stdout=stdout_target,
       stderr=stderr_target,
       cancel_handler=@process.graceful_cancel(timeout=grace),
@@ -161,17 +161,18 @@ async fn start_child(
     ]
     let child = { process, drains, job, streams, }
     register(child)
-    // Alive must refer to the managed group, not the Darwin launcher.
-    if @async.platform is MacOS {
-      while process.try_wait() is None && !group_exists(process.pid, 0) {
-        @async.sleep(1)
-      }
-    }
     if attachment is Err(message) {
       raise JobError(message)
     }
     child
   })
+  if @async.platform is MacOS {
+    while child.process.try_wait() is None &&
+          !group_exists(child.process.pid, 0) {
+      @async.sleep(1)
+    }
+  }
+  child
 }
 
 ///|

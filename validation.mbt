@@ -76,8 +76,11 @@ fn validate_values(config : Config) -> Unit raise ConfigError {
     guard host == "127.0.0.1" || host == "::1" else {
       raise invalid(path + ".ready.host", "expected a numeric loopback address")
     }
-    check_range(port, 1, 65535, path + ".ready.port")
+    check_range(port, 0, 65535, path + ".ready.port")
     check_range(timeout, 1, 600000, path + ".ready.timeout_ms")
+    if port == 0 {
+      continue
+    }
     if endpoints.get((host, port)) is Some(other) {
       raise invalid(
         path + ".ready.port",

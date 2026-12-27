@@ -160,6 +160,15 @@ async fn verify_cases() -> Unit {
     ready[1].sequence < api_start.sequence,
   )
   println("PASS successful DAG, HTTP scenario and reverse shutdown")
+  let automatic = @harness.parse_config(
+    @fs.read_file("examples/auto.json").text(),
+  )
+  let (dynamic, _) = @runtime.run(
+    { ..automatic, services: automatic.services.map(s => { ..s, program, }), },
+    [program, "smoke", "auto"],
+  )
+  guard dynamic.success else { fail(dynamic.to_json().stringify()) }
+  println("PASS dynamic TCP and HTTP dependency and scenario ports")
   let basic = @harness.parse_config(
     @fs.read_file("examples/basic/config.json").text(),
   )

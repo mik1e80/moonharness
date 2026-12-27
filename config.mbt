@@ -96,7 +96,11 @@ fn readiness(value : Json?, path : String) -> Probe raise ConfigError {
   guard host == "127.0.0.1" || host == "::1" else {
     raise invalid("\{path}.host", "expected a numeric loopback address")
   }
-  let port = integer_field(object, "port", path, 1, 65535)
+  let port = if object.get("port") is Some(String("auto")) {
+    0
+  } else {
+    integer_field(object, "port", path, 1, 65535)
+  }
   let timeout = integer_field(
     object,
     "timeout_ms",
