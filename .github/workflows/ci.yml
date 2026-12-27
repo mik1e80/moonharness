@@ -116,3 +116,4 @@ jobs:
           moon test --target native --package mik1e80/moonharness/runtime --file artifacts_wbtest.mbt
           moon run --target native tests/reliability -- --concurrent-only
           moon run --target native tests/e2e
+          moon run --target native tests/process_group

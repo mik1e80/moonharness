@@ -27,14 +27,18 @@ async fn marker(path : String) -> String {
 async fn assert_missing(pid : String) -> Unit {
   @async.with_timeout(3000, async fn() {
     for ;; {
-      let exists = Some(@fs.kind("/proc/\{pid}")) catch { _ => None }
-      if exists is None {
+      let gone = if @async.platform is MacOS {
+        @process.run("/bin/kill", ["-0", pid]) != 0
+      } else {
+        !@fs.exists("/proc/\{pid}")
+      }
+      if gone {
         break
       }
       @async.sleep(10)
     }
   }) catch {
-    _ => fail("descendant PID \{pid} remains in /proc")
+    _ => fail("descendant PID \{pid} is still present")
   }
 }
 

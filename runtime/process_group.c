@@ -1,13 +1,13 @@
 #include <errno.h>
 #include <stdint.h>
 
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
 #include <signal.h>
+#ifdef __linux__
 #include <sys/prctl.h>
+#endif
 #include <sys/wait.h>
 #include <unistd.h>
-
-int32_t moonharness_has_linux_groups(void) { return 1; }
 
 /* Probe, terminate gracefully, or kill. 1 means the group is gone. */
 int32_t moonharness_signal_group(int32_t pid, int32_t action) {
@@ -29,7 +29,11 @@ int32_t moonharness_signal_group(int32_t pid, int32_t action) {
 }
 
 int32_t moonharness_enable_subreaper(void) {
+#ifdef __linux__
   return prctl(PR_SET_CHILD_SUBREAPER, 1L, 0L, 0L, 0L) == 0 ? 0 : errno;
+#else
+  return ENOSYS;
+#endif
 }
 
 /* Called only after the async backend has collected the direct child. */
@@ -48,7 +52,6 @@ int32_t moonharness_reap_group_child(int32_t pid) {
   return error == ECHILD ? 0 : -error;
 }
 #else
-int32_t moonharness_has_linux_groups(void) { return 0; }
 int32_t moonharness_signal_group(int32_t pid, int32_t action) {
   (void)pid;
   (void)action;

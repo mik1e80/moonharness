@@ -1,7 +1,4 @@
 ///|
-extern "c" fn has_linux_groups() -> Bool = "moonharness_has_linux_groups"
-
-///|
 extern "c" fn signal_group(pid : Int32, action : Int32) -> Int32 = "moonharness_signal_group"
 
 ///|
@@ -12,7 +9,7 @@ extern "c" fn reap_group_child(pid : Int32) -> Int32 = "moonharness_reap_group_c
 
 ///|
 fn enable_orphan_reaping() -> Unit raise {
-  guard has_linux_groups() else { return }
+  guard @async.platform is Linux else { return }
   let errno = enable_subreaper()
   guard errno == 0 else {
     fail("could not enable Linux child subreaper: errno \{errno}")
@@ -26,7 +23,11 @@ fn launch_command(
 ) -> (String, Array[String]) {
   // The async backend spawns into our current group, so its child is not
   // already a group leader. setsid execs in place and preserves the child PID.
-  if has_linux_groups() {
+  if @async.platform is MacOS {
+    // Darwin has no setsid executable. List-form exec preserves argv and PID.
+    let launcher = "POSIX::setsid() >= 0 or die $!; exec { $ARGV[0] } @ARGV or die $!"
+    ("/usr/bin/perl", ["-MPOSIX", "-e", launcher, "--", program, ..args])
+  } else if @async.platform is Linux {
     ("setsid", ["--", program, ..args])
   } else {
     (program, args)
@@ -53,7 +54,7 @@ async fn wait_for_group(process : @process.Process, timeout : Int32) -> Bool {
           match reap_group_child(pid) {
             0 => break
             1 => ()
-            errno => fail("reaping Linux process group \{pid}: errno \{-errno}")
+            errno => fail("reaping process group \{pid}: errno \{-errno}")
           }
         }
       }
@@ -68,7 +69,7 @@ async fn wait_for_group(process : @process.Process, timeout : Int32) -> Bool {
 
 ///|
 async fn stop_process(process : @process.Process, grace : Int32) -> Int32? {
-  guard has_linux_groups() else {
+  if @async.platform is Windows {
     process.cancel()
     return @async.with_timeout_opt(grace + 2000, () => process.wait())
   }
