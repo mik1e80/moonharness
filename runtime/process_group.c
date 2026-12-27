@@ -3,6 +3,9 @@
 
 #if defined(__linux__) || defined(__APPLE__)
 #include <signal.h>
+#ifdef __APPLE__
+#include <sys/sysctl.h>
+#endif
 #ifdef __linux__
 #include <sys/prctl.h>
 #endif
@@ -25,6 +28,19 @@ int32_t moonharness_signal_group(int32_t pid, int32_t action) {
     return 0;
   }
   int error = errno;
+#ifdef __APPLE__
+  /* A group with only exiting members can transiently reject signals.
+     Never turn an actual permissions error into successful cleanup. */
+  if (error == EPERM) {
+    int mib[] = {CTL_KERN, KERN_PROC, KERN_PROC_PGRP, pid};
+    struct kinfo_proc member;
+    size_t bytes = sizeof(member);
+    if (sysctl(mib, 4, &member, &bytes, NULL, 0) == 0 && bytes == 0) {
+      return 1;
+    }
+    if (sig == 0) return 0;
+  }
+#endif
   return error == ESRCH ? 1 : -error;
 }
 

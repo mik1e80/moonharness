@@ -49,7 +49,7 @@ async fn wait_for_group(process : @process.Process, timeout : Int32) -> Bool {
   let gone = @async.with_timeout_opt(timeout, async fn() {
     for ;; {
       // waitpid must never consume a status owned by moonbitlang/async.
-      if process.try_wait() is Some(_) {
+      if @async.platform is Linux && process.try_wait() is Some(_) {
         for ;; {
           match reap_group_child(pid) {
             0 => break

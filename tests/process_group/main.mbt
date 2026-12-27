@@ -125,9 +125,9 @@ async fn check_case(
   }
   assert_eq(actual, phase)
   assert_eq(status, 1)
-  assert_false(
-    events.iter().any(fn(event) { event is { "event": "cleanup_failed", .. } }),
-  )
+  if events.any(event => event is { "event": "cleanup_failed", .. }) {
+    fail(report.stringify())
+  }
   if kind == "crash" {
     guard report is { "failure": { "exit_code": Number(23, ..), .. }, .. } else {
       fail("service leader's crash code was lost")
