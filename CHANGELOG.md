@@ -2,6 +2,10 @@
 
 ## Unreleased (0.1.6)
 
+- Apply bounded no-final-link configuration reads to close a FIFO replacement hang.
+- Add reviewed installer verification and a reproducible proposal generator with open-font provenance.
+- Expand the consumer example and public-record migration notes.
+
 - Validate known typed fields of completed v1 reports (including timestamps, failure and scenario data); reject malformed latest results with exit code 2. Older v1 reports without the new scenario object remain readable.
 - Restrict report inputs to regular local files of at most 16 MiB, recheck the opened file, and reject final symlinks, FIFOs and size changes.
 - Record readiness diagnostics, scenario outcomes, per-stream byte counts and capture errors.

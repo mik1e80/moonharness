@@ -29,7 +29,10 @@ fn display_path(path : String) -> String {
 
 ///|
 async fn read_config(path : String) -> @harness.Config {
-  let kind = @fs.kind(path) catch {
+  guard !path.contains("\u0000") else {
+    raise CliError("invalid configuration path")
+  }
+  let kind = @fs.kind(path, follow_symlink=false) catch {
     error => {
       if @async.is_being_cancelled() {
         raise error
@@ -42,24 +45,29 @@ async fn read_config(path : String) -> @harness.Config {
   guard kind is Regular else {
     raise CliError("configuration must be a regular local file")
   }
-  let input = @fs.open(path, mode=ReadOnly) catch {
+  let size = @fs.file_size(path) catch {
     error => {
       if @async.is_being_cancelled() {
         raise error
       }
-      raise CliError("cannot open configuration: \{Json(path).stringify()}")
+      raise CliError("cannot read configuration: \{Json(path).stringify()}")
     }
   }
-  defer input.close()
-  guard input.kind() is Regular else {
-    raise CliError("configuration must be a regular local file")
-  }
-  let size = input.size()
-  guard size <= 1_048_576L else {
+  guard size >= 0L && size <= 1_048_576L else {
     raise CliError("configuration exceeds 1 MiB")
   }
-  let contents = input.read_exactly_at(size.to_int(), position=0L)
-  let config = @harness.parse_config(@utf8.decode(contents))
+  let data = FixedArray::make(size.to_int(), b'\x00')
+  let terminated = path + "\u0000"
+  guard read_local_raw(
+      terminated,
+      @utf8.encode(terminated),
+      data,
+      size.to_int(),
+    ) ==
+    size.to_int() else {
+    raise CliError("cannot read configuration: \{Json(path).stringify()}")
+  }
+  let config = @harness.parse_config(@utf8.decode(Bytes::from_array(data[:])))
   for index, service in config.services {
     if service.cwd is Some(path) {
       let location = "$.services[\{index}].cwd"

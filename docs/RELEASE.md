@@ -1,5 +1,22 @@
 # Release history and verification
 
+## Unreleased v0.1.6 candidate
+
+The source version remains 0.1.6. Before publication, verify the exact candidate
+commit on Linux, Windows and macOS using the functional workflow; verify the
+Linux audited double-build workflow, package checksums and an independent
+consumer of the candidate source archive. All CI jobs (including audited publication checks) require reviewed installer
+SHA-256 pins and are deliberately fail-closed; if the upstream script changes, review provenance
+and contents before changing a pin. Do not silently bypass a mismatch. The
+current reviewed Unix installer hash matches the previously audited local
+RC1 installation script; both platform pins use the prior reviewed bootstrap
+from MoonCrawler. A later upstream script mismatch is an infrastructure halt,
+not proof of a code regression. Publish an immutable new tag and artifacts
+only after these checks pass; verify registry installation by exact version
+and update the public version links after publication. If a script mismatch
+blocks CI, the job must not install or execute it, and the platform remains
+unverified at that commit. Local test evidence cannot substitute for remote CI.
+
 ## v0.1.5 on GitHub
 
 [GitHub Release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.5) · [commit 1c5e3b8](https://github.com/mik1e80/moonharness/commit/1c5e3b8e0215d54bcaf1ebc023eea0e8346d071a) · [platform checks](https://github.com/mik1e80/moonharness/actions/runs/50467946968) · [audited build](https://github.com/mik1e80/moonharness/actions/runs/50467946995)

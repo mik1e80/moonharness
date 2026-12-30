@@ -241,7 +241,7 @@ async test "report rejects oversized and non-regular local input" {
   let encoded = regular + "\u0000"
   // A changed file size must fail rather than yield a partial report.
   let data = FixedArray::make(1, b'\x00')
-  assert_eq(read_report_raw(encoded, @utf8.encode(encoded), data, 1), -1)
+  assert_eq(read_local_raw(encoded, @utf8.encode(encoded), data, 1), -1)
   if @async.platform is Linux || @async.platform is MacOS {
     let link = root + "/link.json"
     @fs.symlink(target=regular, link)
@@ -268,8 +268,48 @@ async test "report rejects oversized and non-regular local input" {
     // Also verify the native open itself cannot hang if the pathname changes
     // between the preflight metadata lookup and the actual open.
     let terminated = fifo + "\u0000"
+    assert_eq(read_local_raw(terminated, @utf8.encode(terminated), data, 1), -1)
+  }
+}
+
+///|
+async test "configuration rejects symlink and FIFO without waiting" {
+  let root = @fs.tmpdir(prefix="mh-config-bound-")
+  defer @fs.rmdir(root, recursive=true)
+  let config = root + "/good.json"
+  @fs.write_file(
+    config,
+    (
+      #|{"version":1,"services":[{"name":"a","program":"x"}]}
+    ),
+  )
+  assert_eq(read_config(config).services.length(), 1)
+  if @async.platform is Linux || @async.platform is MacOS {
+    let link = root + "/link.json"
+    @fs.symlink(target=config, link)
+    defer @fs.remove(link)
+    let fifo = root + "/fifo"
+    assert_eq(@process.run("mkfifo", [fifo]), 0)
+    defer @fs.remove(fifo)
+    for path in [link, fifo] {
+      let rejected = try {
+        ignore(read_config(path))
+        false
+      } catch {
+        CliError(_) => true
+        e => raise e
+      }
+      assert_true(rejected)
+    }
+    // Native primitive is shared by both config and report readers.
+    let terminated = fifo + "\u0000"
     assert_eq(
-      read_report_raw(terminated, @utf8.encode(terminated), data, 1),
+      read_local_raw(
+        terminated,
+        @utf8.encode(terminated),
+        FixedArray::make(1, b'\x00'),
+        1,
+      ),
       -1,
     )
   }

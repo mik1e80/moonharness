@@ -1,0 +1,26 @@
+name: Verified MoonBit bootstrap
+description: Verify reviewed installer contents before execution and select the pinned toolchain.
+runs:
+  using: composite
+  steps:
+    - shell: pwsh
+      env:
+        MOONBIT_INSTALL_VERSION: '1.0.0-rc1+3c0520448'
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $isWin = '${{ runner.os }}' -eq 'Windows'
+        $installerName = if ($isWin) { 'powershell.ps1' } else { 'unix.sh' }
+        $expected = if ($isWin) { 'F5BA0E0E0A534BE7D75E8F3FBF9C9A236DC1F96A90FCDB94A781EB4F0DA760F8' } else { '46495F8CDC0050F79B6CB195D66478D101CB3601D68506568FBE377FCDF2A9FE' }
+        $installerPath = Join-Path $env:RUNNER_TEMP $installerName
+        Invoke-WebRequest -Uri "https://cli.moonbitlang.com/install/$installerName" -OutFile $installerPath
+        $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $installerPath).Hash
+        Write-Output "Installer $installerName SHA-256: $actual"
+        if ($actual -ne $expected) { throw "Installer digest changed for $installerName ($actual); review before updating the pin" }
+        if ($isWin) { & $installerPath } else { & bash $installerPath $env:MOONBIT_INSTALL_VERSION }
+        if ($LASTEXITCODE -ne 0) { throw 'MoonBit installation failed' }
+        $bin = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.moon/bin'
+        $compiler = if ($isWin) { 'moonc.exe' } else { 'moonc' }
+        $compilerVersion = & (Join-Path $bin $compiler) -v
+        if ($LASTEXITCODE -ne 0 -or $compilerVersion -notmatch [regex]::Escape('v' + $env:MOONBIT_INSTALL_VERSION)) { throw 'Installed MoonBit compiler does not match the pinned release' }
+        Write-Output $compilerVersion
+        Add-Content -LiteralPath $env:GITHUB_PATH -Value $bin

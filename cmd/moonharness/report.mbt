@@ -155,12 +155,12 @@ fn valid_report(value : Json) -> Bool {
 
 ///|
 #borrow(wide, path, data)
-extern "c" fn read_report_raw(
+extern "c" fn read_local_raw(
   wide : String,
   path : Bytes,
   data : FixedArray[Byte],
   expected_size : Int32,
-) -> Int32 = "mh_read_report"
+) -> Int32 = "mh_read_local"
 
 ///|
 async fn read_report(path : String) -> String {
@@ -193,7 +193,7 @@ async fn read_report(path : String) -> String {
   // opened object and reads at most the preflight size plus one EOF check.
   // POSIX uses O_NONBLOCK, so replacing the path with a FIFO cannot hang open.
   let terminated = path + "\u0000"
-  let count = read_report_raw(
+  let count = read_local_raw(
     terminated,
     @utf8.encode(terminated),
     data,

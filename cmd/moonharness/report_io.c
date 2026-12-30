@@ -1,6 +1,6 @@
 #include <stdint.h>
 
-/* Called only by the report CLI, after a regular-file and bounded-size
+/* Called only by the config and report CLI, after a regular-file and bounded-size
  * preflight. Recheck the opened object before reading; do not trust the
  * pathname's preflight metadata. Read exactly the expected size, then at most
  * one extra byte to reject a file that grew. No temporary output is written. */
@@ -8,7 +8,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-int32_t mh_read_report(const uint16_t *wide, const char *unused,
+int32_t mh_read_local(const uint16_t *wide, const char *unused,
                        uint8_t *data, int32_t expected) {
   (void)unused;
   if (expected < 0) return -1;
@@ -44,7 +44,7 @@ done:
 #include <unistd.h>
 #include <errno.h>
 
-int32_t mh_read_report(const uint16_t *unused, const char *path,
+int32_t mh_read_local(const uint16_t *unused, const char *path,
                        uint8_t *data, int32_t expected) {
   (void)unused;
   if (expected < 0) return -1;

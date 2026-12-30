@@ -19,7 +19,8 @@
     "licenses/go/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
     "licenses/musl/COPYRIGHT": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af",
     "licenses/gcc-runtime/COPYING3": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
-    "licenses/gcc-runtime/COPYING.RUNTIME": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74"
+    "licenses/gcc-runtime/COPYING.RUNTIME": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74",
+    "licenses/noto-cjk/OFL.txt": "5bb5ec91f5cdb573dcb9bedc11f61f26b15256c1d75c56bf34f8ff1375b7b90c"
   },
   "components": [
     {
@@ -203,6 +204,20 @@
       "distribution": "external",
       "evidence": "MoonHarness calls the host program by name. It is not part of the release archive.",
       "obligations": "Document as a runtime prerequisite."
+    },
+    {
+      "id": "noto-cjk",
+      "name": "Noto Sans CJK SC",
+      "version": "2.004",
+      "revision": "Regular and Bold Noto CJK 2.004 system TTC, subset for PDF",
+      "source_url": "https://github.com/notofonts/noto-cjk",
+      "license": "OFL-1.1",
+      "license_file": "licenses/noto-cjk/OFL.txt",
+      "notice_file": "",
+      "relationship": "embedded-document-font",
+      "distribution": "document",
+      "evidence": "Embedded font name copyright and OFL metadata verified; exact source TTC digests pinned in scripts/proposal_pdf.py; installed package copyright reproduced.",
+      "obligations": "Preserve font copyright and OFL; document may remain Apache-2.0. Font is not linked into the executable."
     }
   ]
 }

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - "fix/acceptance-*"
     tags:
       - 'v*'
   workflow_dispatch:
@@ -25,11 +26,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - name: Install the audited toolchain
-        shell: bash
-        run: |
-          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- 1.0.0-rc1+3c0520448
-          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Install reviewed MoonBit toolchain
+        uses: ./.github/actions/setup-moonbit
       - name: Verify license originals and resolved dependencies
         shell: bash
         run: |

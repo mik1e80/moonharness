@@ -1,0 +1,18 @@
+# Proposal PDF provenance
+
+The proposal source is [PROPOSAL.md](PROPOSAL.md). Regenerate locally using
+`python scripts/proposal_pdf.py` (Python + PyMuPDF 1.26.6 + fonttools).
+The generator uses already-installed Noto Sans CJK SC Regular and Bold, does
+not download fonts, checks both TTC SHA-256 digests before embedding and checks
+font metadata for SIL OFL. Both faces identify version 2.004 and copyright
+© 2014-2021 Adobe; the original system package attribution identifies Google.
+The accompanying [OFL text](../licenses/noto-cjk/OFL.txt) reproduces that license.
+Only subsets are embedded in a document, no standalone font files are distributed.
+This is not a linked runtime dependency. Previous PDF font provenance is not
+assumed to be covered by the project Apache license. Source and PDF have the same
+proposal content; the PDF includes a font credit.
+
+Reviewed generated PDF SHA-256: `9dc3a3f48aa49ba05c3ab9cc6a17982360b6903be5697e5956c9cf53dbd07fd1`.
+
+When updating the proposal, regenerate and inspect the one-page rendered result,
+review the emitted font metadata, and update this digest.
