@@ -2,6 +2,8 @@
 
 ## Unreleased (0.1.6)
 
+- Require moonc 1.0.0-rc3 or later. Pin RC3 archives across CI and refresh the Core notices, native runtime evidence and generated interfaces.
+
 - Validate completed v1 reports and reject malformed latest results with exit code 2.
 - Record readiness diagnostics, scenario outcomes, per-stream byte counts and capture errors.
 - Accept service-published TCP/HTTP ports and pass dependency ports to consumers.

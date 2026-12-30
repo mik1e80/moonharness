@@ -33,20 +33,22 @@ v0.1.1 整改版补齐再分发所需的第三方材料。自有源码采用 [Ap
 
 ## 快速体验
 
-安装 [MoonBit 工具链](https://www.moonbitlang.com/download/) 和 Native C 编译环境后，在仓库根目录执行。示例会占用本机 TCP 端口 18080–18082。
+主分支要求 `moonc` 1.0.0-rc3 或更高版本。安装 [MoonBit 工具链](https://www.moonbitlang.com/download/) 和平台 C 编译环境，用 `moon version --all` 核对 **moonc** 一行。CI 固定使用 `v1.0.0-rc3+59b6157b9`，各平台 SDK 与 Core 的 SHA-256 见[安装步骤](.github/actions/moonbit/action.yml)。
+
+Linux 需要 util-linux 的 `setsid`，macOS 需要 `/usr/bin/perl` 和 POSIX::setsid，Windows 需要支持嵌套 Job Object。以下命令在仓库根目录运行，示例由操作系统动态分配回环端口。
 
 ```sh
 moon update
 moon build --target native cmd/moonharness examples/fixture
-moon run --target native cmd/moonharness -- validate --config examples/multi-service/config.json
-moon run --target native cmd/moonharness -- plan --config examples/multi-service/config.json
-moon run --target native cmd/moonharness -- run --config examples/multi-service/config.json -- _build/native/debug/build/examples/fixture/fixture.exe smoke
+moon run --target native cmd/moonharness -- validate --config examples/auto.json
+moon run --target native cmd/moonharness -- plan --config examples/auto.json
+moon run --target native cmd/moonharness -- run --config examples/auto.json -- _build/native/debug/build/examples/fixture/fixture.exe smoke auto
 moon run --target native cmd/moonharness -- report --latest
 ```
 
 MoonBit Native 构建产物使用 `.exe` 后缀，包括 Linux。示例启动 Auth、Storage 和 API 三个进程。Auth 和 Storage 可同时启动，API 等待两者就绪。Smoke 进程请求 API 的 `/summary` 并验证它确实组合了两个上游响应。启动计划是 `[["auth","storage"],["api"]]`，服务回收顺序是 API、Storage、Auth。
 
-运行后，CLI 打印报告路径。`.moonharness/<run-id>/` 包含 report.json、events.jsonl、services.json 和每个进程的两路日志。服务和场景可以通过 MOONHARNESS_FIXTURE_DIR 共享临时数据，回收后目录自动移除。退出状态为 0 表示成功，1 表示会话失败，2 表示调用、输入或报告写入错误。省略外部命令会在服务全部就绪之后立即结束会话。
+成功时报告包含 `"success":true` 和 `"scenario_exit_code":0`。运行后，CLI 打印报告路径。`.moonharness/<run-id>/` 包含 report.json、events.jsonl、services.json 和每个进程的两路日志。服务和场景可以通过 MOONHARNESS_FIXTURE_DIR 共享临时数据，回收后目录自动移除。退出状态为 0 表示成功，1 表示会话失败，2 表示调用、输入或报告写入错误。省略外部命令会在服务全部就绪之后立即结束会话。
 
 [更多可运行示例](examples/README.md) 包含单服务启动和依赖故障回滚。
 
