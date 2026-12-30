@@ -1,5 +1,18 @@
 # Release history and verification
 
+## Unreleased v0.1.6 candidate
+
+The source version remains 0.1.6. Before publication, verify the exact candidate
+commit on Linux, Windows and macOS using the functional workflow; verify the
+Linux audited double-build workflow, package checksums and an independent
+consumer of the candidate source archive. All CI jobs require the independently audited RC3 SDK and Core archive
+SHA-256 pins in .github/actions/moonbit/action.yml. If either digest differs,
+the job must halt before unpacking; review provenance before updating a pin.
+This is an infrastructure halt, not proof of a code regression. Publish an
+immutable tag and artifacts only after these checks pass; verify registry
+installation by exact version and update public version links after publication.
+Local test evidence cannot substitute for remote CI.
+
 ## v0.1.5 on GitHub
 
 [GitHub Release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.5) · [commit 1c5e3b8](https://github.com/mik1e80/moonharness/commit/1c5e3b8e0215d54bcaf1ebc023eea0e8346d071a) · [platform checks](https://github.com/mik1e80/moonharness/actions/runs/50467946968) · [audited build](https://github.com/mik1e80/moonharness/actions/runs/50467946995)

@@ -57,7 +57,7 @@ async fn verify(root : String, manifest : Json) -> Unit {
       "LICENSE", "licenses/moonbit-core/LICENSE", "licenses/moonbit-core/NOTICE",
       "licenses/moonbit-async/LICENSE", "licenses/moonbit-native-runtime/LICENSE",
       "licenses/moonbit-toolchain/CREDITS.md", "licenses/go/LICENSE", "licenses/musl/COPYRIGHT",
-      "licenses/gcc-runtime/COPYING3", "licenses/gcc-runtime/COPYING.RUNTIME",
+      "licenses/gcc-runtime/COPYING3", "licenses/gcc-runtime/COPYING.RUNTIME", "licenses/noto-cjk/OFL.txt",
     ] {
     guard files.contains(required) else {
       fail("required license not in manifest: \{required}")
@@ -108,7 +108,7 @@ async fn verify(root : String, manifest : Json) -> Unit {
   for
     name in [
       "core", "async", "native-runtime", "go", "v8", "fdlibm", "arm", "freebsd",
-      "musl", "simdutf", "gcc-runtime", "host-libraries", "setsid",
+      "musl", "simdutf", "gcc-runtime", "host-libraries", "setsid", "noto-cjk",
     ] {
     guard seen.contains(name) else {
       fail("required attribution missing: \{name}")
@@ -117,8 +117,8 @@ async fn verify(root : String, manifest : Json) -> Unit {
   // Accept the two Git checkout line endings for the Markdown index.
   let index_hash = sha256(root + "/THIRD_PARTY_NOTICES.md")
   guard [
-      "8533534812c0a99e46ff318887245b0b1c3e2ff7a68700bb954b7f3d0cb063e3",
-      "adaa16f5e1e3a3413b889ea508fde7ad946f2b120e3c39a8dcde8d9aed851ff4",
+      "0798cc6287d56c0e5e0aca2a4542cf43bd9e89ed187d2896d21b2e4fadb10377",
+      "023b1bf6f6f1ba172f52a2e4c21f21c77089cf2318ba3b846205f7b1a1e6a924",
     ].contains(index_hash) &&
     sha256(root + "/NOTICE") == "4f7a989f9f3549f0a562c871962974adcd4b5c390d2eefdfbe42ff52acabeae0" else {
     fail("attribution text differs from the reviewed originals")
@@ -345,6 +345,11 @@ async fn pack(toolchain : String, manifest : Json, version : String) -> Unit {
     sha256("licenses/manifest.json") else {
     fail("source ZIP changed manifest")
   }
+  guard sha256(source_check + "/output/pdf/moonharness-proposal.pdf") ==
+    sha256("output/pdf/moonharness-proposal.pdf") &&
+    sha256("output/pdf/moonharness-proposal.pdf") == "9dc3a3f48aa49ba05c3ab9cc6a17982360b6903be5697e5956c9cf53dbd07fd1" else {
+    fail("source ZIP changed proposal PDF")
+  }
   // Rebuild from the audited file set, excluding local ZIP extra fields.
   let paths = command("unzip", ["-Z1", source]).split("\n")
     .filter(line => !line.is_empty() && !line.has_suffix("/"))
@@ -405,6 +410,9 @@ async fn make_sbom(
     },
   ]
   for component in components {
+    if component is { "distribution": "document", .. } {
+      continue
+    }
     guard component
       is {
         "id": String(id),
@@ -508,7 +516,7 @@ async fn self_test(manifest : Json) -> Unit {
   verify(root, manifest)
   for
     path in [
-      "LICENSE", "licenses/go/LICENSE", "licenses/moonbit-core/NOTICE", "THIRD_PARTY_NOTICES.md",
+      "LICENSE", "licenses/go/LICENSE", "licenses/moonbit-core/NOTICE", "licenses/noto-cjk/OFL.txt", "THIRD_PARTY_NOTICES.md",
     ] {
     @fs.remove(root + "/" + path)
     must_reject(root, manifest, "missing " + path)
@@ -540,7 +548,7 @@ async fn self_test(manifest : Json) -> Unit {
 ///|
 async fn main {
   // Pin the reviewed license expressions and component-to-file associations.
-  guard sha256("licenses/manifest.json") == "33e20ee82b289172653e20746af3cedb5b018aeff7d518f8727afb726616ffe5" else {
+  guard sha256("licenses/manifest.json") == "5c43f7ae26658c4d0bef3321a75c089994f68e426c7054066994236827278d77" else {
     fail("component inventory changed; review before updating its digest")
   }
   let manifest = @json.parse(@fs.read_file("licenses/manifest.json").text())

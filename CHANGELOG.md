@@ -2,9 +2,13 @@
 
 ## Unreleased (0.1.6)
 
+- Apply bounded no-final-link configuration reads to close a FIFO replacement hang.
+- Add a reproducible proposal generator with open-font provenance.
 - Require moonc 1.0.0-rc3 or later. Pin RC3 archives across CI and refresh the Core notices, native runtime evidence and generated interfaces.
+- Expand the consumer example and public-record migration notes.
 
-- Validate completed v1 reports and reject malformed latest results with exit code 2.
+- Validate known typed fields of completed v1 reports (including timestamps, failure and scenario data); reject malformed latest results with exit code 2. Older v1 reports without the new scenario object remain readable.
+- Restrict report inputs to regular local files of at most 16 MiB, recheck the opened file, and reject final symlinks, FIFOs and size changes.
 - Record readiness diagnostics, scenario outcomes, per-stream byte counts and capture errors.
 - Accept service-published TCP/HTTP ports and pass dependency ports to consumers.
 - Manage macOS process groups using the system Perl POSIX launcher and check descendants in CI.

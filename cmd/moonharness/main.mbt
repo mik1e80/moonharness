@@ -29,7 +29,10 @@ fn display_path(path : String) -> String {
 
 ///|
 async fn read_config(path : String) -> @harness.Config {
-  let kind = @fs.kind(path) catch {
+  guard !path.contains("\u0000") else {
+    raise CliError("invalid configuration path")
+  }
+  let kind = @fs.kind(path, follow_symlink=false) catch {
     error => {
       if @async.is_being_cancelled() {
         raise error
@@ -42,24 +45,29 @@ async fn read_config(path : String) -> @harness.Config {
   guard kind is Regular else {
     raise CliError("configuration must be a regular local file")
   }
-  let input = @fs.open(path, mode=ReadOnly) catch {
+  let size = @fs.file_size(path) catch {
     error => {
       if @async.is_being_cancelled() {
         raise error
       }
-      raise CliError("cannot open configuration: \{Json(path).stringify()}")
+      raise CliError("cannot read configuration: \{Json(path).stringify()}")
     }
   }
-  defer input.close()
-  guard input.kind() is Regular else {
-    raise CliError("configuration must be a regular local file")
-  }
-  let size = input.size()
-  guard size <= 1_048_576L else {
+  guard size >= 0L && size <= 1_048_576L else {
     raise CliError("configuration exceeds 1 MiB")
   }
-  let contents = input.read_exactly_at(size.to_int(), position=0L)
-  let config = @harness.parse_config(@utf8.decode(contents))
+  let data = FixedArray::make(size.to_int(), b'\x00')
+  let terminated = path + "\u0000"
+  guard read_local_raw(
+      terminated,
+      @utf8.encode(terminated),
+      data,
+      size.to_int(),
+    ) ==
+    size.to_int() else {
+    raise CliError("cannot read configuration: \{Json(path).stringify()}")
+  }
+  let config = @harness.parse_config(@utf8.decode(Bytes::from_array(data[:])))
   for index, service in config.services {
     if service.cwd is Some(path) {
       let location = "$.services[\{index}].cwd"
@@ -111,12 +119,8 @@ async fn latest_report(root~ : String = ".moonharness") -> String {
     if (Some(@fs.kind(path, follow_symlink=false)) catch { _ => None })
       is Some(Regular) {
       // Run names encode the start, not the completion time. A report may
-      // disappear between directory enumeration and opening the file.
-      let timestamp = try {
-        let file = @fs.open(path, mode=ReadOnly)
-        defer file.close()
-        Some(file.mtime())
-      } catch {
+      // disappear between directory enumeration and reading its timestamp.
+      let timestamp = Some(@fs.mtime(path, follow_symlink=false)) catch {
         _ => None
       }
       if timestamp is Some((seconds, nanos)) {
@@ -220,54 +224,4 @@ async fn main {
   if code != 0 {
     exit_process(code)
   }
-}
-
-///|
-fn valid_report(value : Json) -> Bool {
-  guard value is Object(fields) &&
-    fields.get("version") is Some(Number(1.0, ..)) &&
-    fields.get("run_id") is Some(String(id)) &&
-    !id.is_empty() &&
-    fields.get("events") is Some(Array(events)) else {
-    return false
-  }
-  guard events.length() >= 2 else { return false }
-  for i, item in events {
-    guard item is Object(event) &&
-      event.get("sequence") is Some(Number(n, ..)) &&
-      n == i.to_double() &&
-      event.get("timestamp_ms") is Some(String(_)) &&
-      event.get("event") is Some(String(name)) &&
-      !name.is_empty() else {
-      return false
-    }
-    if (i == 0 && name != "session_started") ||
-      (i == events.length() - 1 && name != "session_finished") {
-      return false
-    }
-  }
-  match (fields.get("success"), fields.get("failure")) {
-    (Some(True), None) => true
-    (Some(False), Some(Object(f))) =>
-      f.get("phase") is Some(String(_)) &&
-      f.get("message") is Some(String(_)) &&
-      f.get("affected") is Some(Array(_))
-    _ => false
-  }
-}
-
-///|
-async fn read_report(path : String) -> String {
-  let input = @fs.read_file(path).text() catch {
-    _ => raise CliError("cannot read report: \{display_path(path)}")
-  }
-  let parsed = @json.parse(input, reject_duplicate_keys=true) catch {
-    _ => Json::null()
-  }
-  guard valid_report(parsed) else {
-    raise CliError(
-      "invalid or unsupported MoonHarness report: \{display_path(path)}",
-    )
-  }
-  input
 }

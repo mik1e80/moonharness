@@ -21,4 +21,40 @@ The JSON report stays at version 1. Consumers reading older files should allow m
 - Readiness failures include a probe object with kind, endpoint, elapsed_ms, attempts and the last completed failure when available. HTTP status mismatches include expected_status and actual_status. See services.json for each active probe at a global deadline.
 - The scenario status is not_requested, not_started, passed, failed, timed_out, cancelled or spawn_failed. A cancelled scenario can identify an interrupted session or dependency_crashed with the service name. exit_code is null without a natural exit. stop_exit_code records the observed cleanup result separately. The legacy scenario_exit_code still describes natural exits.
 - Started scenarios include stdout_log, stderr_log and logs. Each service row also reports logs. Both stdout and stderr record written_bytes, discarded_bytes, truncated, drained and an optional error. A failed drain can leave partial counts.
-- The CLI checks the v1 envelope, timeline and failure shape for explicit files and the newest completion marker. Corruption returns 2 without printing an older run. A valid report of a failed run is still readable with exit 0.
+- The CLI checks the v1 envelope, ordered timeline and known typed fields for explicit files and the newest completion marker. Timestamps are canonical decimal UInt64 strings; affected services are nonempty strings; scenario, probe and log records are checked when present. Older v1 reports may omit the development scenario object and new additions; unknown additional fields remain allowed. Only regular local files (no final-component symbolic links) of at most 16 MiB are accepted; the opened object is rechecked and reads reject size changes. Corruption returns 2 without printing an older run. A valid report of a failed run is still readable with exit 0.
+
+## Minimal independent consumer
+
+Install the version you intend to evaluate. The public registry currently documents
+0.1.4; the 0.1.6 candidate must be imported from its reviewed source checkout
+using the workspace instructions in the README.
+
+In the consumer's `cmd/smoke/moon.pkg`:
+
+```moonbit
+import {
+  "mik1e80/moonharness" @harness,
+}
+pkgtype(kind: "executable")
+```
+
+In `cmd/smoke/main.mbt`:
+
+```moonbit
+fn main {
+  let input = #|{"version":1,"services":[{"name":"api","program":"x","depends_on":["db"]},{"name":"db","program":"x"}]}
+  let config = @harness.parse_config(input) catch { _ => abort("parse failed") }
+  let graph = config.validate() catch { _ => abort("validate failed") }
+  assert_eq(graph.layers(), [["db"], ["api"]]) catch { _ => abort("bad layers") }
+  assert_eq(graph.shutdown_order(), ["api", "db"]) catch { _ => abort("bad shutdown") }
+  println("PASS independent consumer")
+}
+```
+
+Run `moon check --target native --deny-warn` and
+`moon run --target native cmd/smoke`. These inspect a plan, not the executable
+named "x". In 0.1.6, callers constructing an old Failure record add
+`probe: None` when no probe is involved; callers constructing an old RunReport
+add `scenario: { "status": "not_requested", "exit_code": null }` when no
+scenario runs. This is a source migration; the JSON v1 reader accepts older
+reports omitting these newly added fields.

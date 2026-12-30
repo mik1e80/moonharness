@@ -10,11 +10,20 @@ import {
   "moonbitlang/async/stdio",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
+  "moonbitlang/core/string",
 }
+
+import {
+  "moonbitlang/async/process",
+} for "wbtest"
 
 supported_targets = "native"
 
 pkgtype(kind: "executable")
+
+options(
+  "native-stub": [ "report_io.c" ],
+)
 
 rule(
   name: "embed_manifest",

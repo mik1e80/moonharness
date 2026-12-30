@@ -13,3 +13,5 @@ MoonHarness source is licensed under [Apache-2.0](LICENSE). The Linux executable
 | GCC runtime support | [GPLv3](licenses/gcc-runtime/COPYING3) with the [GCC Runtime Library Exception](licenses/gcc-runtime/COPYING.RUNTIME) |
 
 The Linux target uses the host's shared libraries and util-linux `setsid`. The release archive includes neither those libraries nor `setsid`. The [component manifest](licenses/manifest.json) records the release scope, evidence, obligations and hashes of the license texts.
+
+The checked-in proposal PDF embeds Noto Sans CJK SC 2.004 subsets under [SIL OFL 1.1](licenses/noto-cjk/OFL.txt). See [proposal build provenance](docs/PROPOSAL_PROVENANCE.md). The font is a document asset only, not code linked into the CLI.
