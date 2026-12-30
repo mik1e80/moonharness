@@ -120,7 +120,7 @@ async fn verify(root : String, manifest : Json) -> Unit {
       "8533534812c0a99e46ff318887245b0b1c3e2ff7a68700bb954b7f3d0cb063e3",
       "adaa16f5e1e3a3413b889ea508fde7ad946f2b120e3c39a8dcde8d9aed851ff4",
     ].contains(index_hash) &&
-    sha256(root + "/NOTICE") == "44a00d0e551f61ff08d0d0c706ed2a9f6f1be87f60d201a3eedb058740a694e4" else {
+    sha256(root + "/NOTICE") == "4f7a989f9f3549f0a562c871962974adcd4b5c390d2eefdfbe42ff52acabeae0" else {
     fail("attribution text differs from the reviewed originals")
   }
   let notice = @fs.read_file(root + "/NOTICE").text()
@@ -141,9 +141,9 @@ async fn verify(root : String, manifest : Json) -> Unit {
 }
 
 ///|
-// Pinned to the runtime.c used for the verified v0.1.4 Linux distribution.
+// Pinned to the runtime.c used for the audited RC3 Linux SDK.
 async fn verify_runtime_source(path : String) -> Unit {
-  guard sha256(path) == "be462b73946e28981ce792a0b214fef7cdd74847f89f0f86d990f677038ec693" else {
+  guard sha256(path) == "c6ec36ffce8c22bfa990d065207db291c1fc1675c89b792d7032b4471ed9189c" else {
     fail("native runtime.c differs from the audited MoonBit snapshot")
   }
 }
@@ -152,13 +152,13 @@ async fn verify_runtime_source(path : String) -> Unit {
 async fn check_toolchain(toolchain : String) -> String {
   verify_runtime_source(toolchain + "/lib/runtime/runtime.c")
   let versions = command("moon", ["version", "--all"])
-  guard versions.contains("ccd306a") &&
-    versions.contains("v1.0.0-rc1+3c0520448") else {
+  guard versions.contains("6ec65ea") &&
+    versions.contains("v1.0.0-rc3+59b6157b9") else {
     fail("toolchain differs from the audited MoonBit snapshot")
   }
   let core = toolchain + "/lib/core/"
   let core_mod = @fs.read_file(core + "moon.mod").text()
-  guard core_mod.contains("version = \"1.0.0-rc1+3c0520448\"") else {
+  guard core_mod.contains("version = \"1.0.0-rc3+59b6157b9\"") else {
     fail("unexpected installed Core version")
   }
   for
@@ -280,8 +280,8 @@ async fn pack(toolchain : String, manifest : Json, version : String) -> Unit {
     "elf_dynamic_section": Json(dynamic),
     "symbol_matches": Json(matches),
     "runtime_source_path": "lib/runtime/runtime.c",
-    "runtime_source_url": "https://github.com/moonbitlang/moonbit-native-runtime/blob/a10662bb9cc72cffee393e31c0029f309e76ec1e/runtime.c",
-    "runtime_source_blob": "5248361338ecbc5c874be591fba34caef8987209",
+    "runtime_source_url": "https://github.com/moonbitlang/moonbit-native-runtime/blob/4d24a89c0ac7c0510582a3ff2904792e90fb57c1/runtime.c",
+    "runtime_source_blob": "5a5a3398efa9c964a0a69beca79c5cba1778be00",
     "runtime_source_sha256": Json(sha256(toolchain + "/lib/runtime/runtime.c")),
     "gcc": Json(
       command(@env.get_env_var("MOON_CC").unwrap_or("gcc"), ["-dumpfullversion"]),
@@ -540,7 +540,7 @@ async fn self_test(manifest : Json) -> Unit {
 ///|
 async fn main {
   // Pin the reviewed license expressions and component-to-file associations.
-  guard sha256("licenses/manifest.json") == "65694fd6a83fcf68800c4d0a62f5f786cdfee38205b6a75920db572733d294a1" else {
+  guard sha256("licenses/manifest.json") == "33e20ee82b289172653e20746af3cedb5b018aeff7d518f8727afb726616ffe5" else {
     fail("component inventory changed; review before updating its digest")
   }
   let manifest = @json.parse(@fs.read_file("licenses/manifest.json").text())
