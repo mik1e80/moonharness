@@ -6,10 +6,14 @@
 | --- | --- |
 | 源码和使用说明 | [公开 GitHub 仓库](https://github.com/mik1e80/moonharness) · [README](../README.md) · [配置说明](CONFIG.md) · [MoonBit API](API.md) |
 | Linux x86-64 CLI | [GitHub Release v0.1.5](https://github.com/mik1e80/moonharness/releases/tag/v0.1.5) 提供 Linux 压缩包、源码 ZIP 和 SHA256SUMS。解压后运行 `./moonharness --help`，系统需提供 util-linux 的 `setsid`。 |
-| MoonBit 模块 | [Mooncakes 0.1.6](https://mooncakes.io/docs/mik1e80/moonharness%400.1.6) · [已核验的版本与安装记录](RELEASE.md) |
+| MoonBit 模块 | [Mooncakes 0.1.7](https://mooncakes.io/docs/mik1e80/moonharness%400.1.7) · [已核验的版本与安装记录](RELEASE.md) |
 | 可运行示例 | [示例说明](../examples/README.md) · [单服务](../examples/basic/config.json) · [三服务](../examples/multi-service/config.json) · [故障回滚](../examples/failure-recovery/config.json) |
 | 申报材料 | [一页 Markdown](PROPOSAL.md) · [一页 PDF](../output/pdf/moonharness-proposal.pdf) |
 | 技术与开源说明 | [架构](ARCHITECTURE.md) · [范围](SCOPE.md) · [生态对比](ECOSYSTEM_GAP.md) · [Apache-2.0 许可证](../LICENSE) · [第三方来源](../THIRD_PARTY_NOTICES.md) |
+
+## v0.1.7 Mooncakes 交付证据
+
+2026-12-31 14:01:40 UTC 发布的 [Mooncakes 0.1.7](https://mooncakes.io/docs/mik1e80/moonharness%400.1.7) 对应 [源码 4333c8f](https://github.com/mik1e80/moonharness/commit/4333c8f0b4738e226200c4c3e3c9d478c1306e1c)。[三平台功能 CI](https://github.com/mik1e80/moonharness/actions/runs/52976549878) 与 [Linux 许可及双构建](https://github.com/mik1e80/moonharness/actions/runs/52976549888) 通过。未登录的 Linux RC3 独立项目从注册中心安装精确版本、严格检查及运行公开 API 示例成功；96/96 文件与发布源码逐字节一致，PDF Noto CJK 与 OFL 材料均保留。注册表 SHA-256 `b7ebc8e1280485d3ac5bf02a2884d3a0579c94421f5af2fee8ba5648c38cf843` 与上传 ZIP 一致。此处为发布后文档记录，不代表更新 GitHub CLI 二进制或既有 0.1.6 包。
 
 ## v0.1.6 Mooncakes 交付证据
 

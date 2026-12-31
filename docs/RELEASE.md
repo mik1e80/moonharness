@@ -1,8 +1,12 @@
 # Release history and verification
 
-## Unreleased v0.1.7 candidate
+## v0.1.7 on Mooncakes
 
-The source version is 0.1.7; the registry has not published this candidate. Before publication, verify the exact candidate
+2026-12-31 14:01:40 UTC 发布的 [Mooncakes 0.1.7](https://mooncakes.io/docs/mik1e80/moonharness%400.1.7) 对应 [源码 4333c8f](https://github.com/mik1e80/moonharness/commit/4333c8f0b4738e226200c4c3e3c9d478c1306e1c)。[三平台功能 CI](https://github.com/mik1e80/moonharness/actions/runs/52976549878) 与 [Linux 许可及双构建](https://github.com/mik1e80/moonharness/actions/runs/52976549888) 通过。未登录的 Linux RC3 独立项目从注册中心安装精确版本、严格检查及运行公开 API 示例成功；96/96 文件与发布源码逐字节一致，PDF Noto CJK 与 OFL 材料均保留。注册表 SHA-256 `b7ebc8e1280485d3ac5bf02a2884d3a0579c94421f5af2fee8ba5648c38cf843` 与上传 ZIP 一致。此处为发布后文档记录，不代表更新 GitHub CLI 二进制或既有 0.1.6 包。
+
+## Verification procedure (retained)
+
+Before subsequent publication, verify the exact candidate
 commit on Linux, Windows and macOS using the functional workflow; verify the
 Linux audited double-build workflow, package checksums and an independent
 consumer of the candidate source archive. All CI jobs require the independently audited RC3 SDK and Core archive
@@ -15,7 +19,7 @@ Local test evidence cannot substitute for remote CI.
 
 ## v0.1.6 on Mooncakes
 
-[Mooncakes 0.1.6](https://mooncakes.io/docs/mik1e80/moonharness%400.1.6) · [source dd92f5b1](https://github.com/mik1e80/moonharness/commit/dd92f5b1f81ead2ecd492a95289d8baf015462c0) · [functional checks](https://github.com/mik1e80/moonharness/actions/runs/52716579060) · [audited build](https://github.com/mik1e80/moonharness/actions/runs/52716579052). Registry SHA-256: `359ea77ab268b64e7e4ef9544d027393ec9652c55f805be4377d7455072da7a5`. Published 2026-12-31; an independent Linux RC3 installation passed strict checking and public API tests; 91 installed files matched the source. The proposal PDF in 0.1.6 had unresolved font provenance. The candidate replaces it with OFL Noto CJK and records the source license; this does not modify the already-published 0.1.6 package.
+[Mooncakes 0.1.6](https://mooncakes.io/docs/mik1e80/moonharness%400.1.6) · [source dd92f5b1](https://github.com/mik1e80/moonharness/commit/dd92f5b1f81ead2ecd492a95289d8baf015462c0) · [functional checks](https://github.com/mik1e80/moonharness/actions/runs/52716579060) · [audited build](https://github.com/mik1e80/moonharness/actions/runs/52716579052). Registry SHA-256: `359ea77ab268b64e7e4ef9544d027393ec9652c55f805be4377d7455072da7a5`. Published 2026-12-31; an independent Linux RC3 installation passed strict checking and public API tests; 91 installed files matched the source. The proposal PDF in 0.1.6 had unresolved font provenance. The 0.1.7 release replaces it with OFL Noto CJK and records the source license; this does not modify the already-published 0.1.6 package.
 
 ## v0.1.5 on GitHub
 

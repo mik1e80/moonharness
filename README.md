@@ -2,16 +2,16 @@
 
 MoonHarness 是用 MoonBit 编写的多进程集成测试编排引擎。配置先构建服务依赖图，再按就绪状态启动下游。运行结束时按逆拓扑顺序回收已启动的进程，并输出可定位到根因服务的 JSON 报告。
 
-GitHub CLI/源码附件最新为 **v0.1.5**；[Mooncakes 0.1.6](https://mooncakes.io/docs/mik1e80/moonharness%400.1.6) 已正式公开（独立安装测试通过）。以下安装入口区分发布渠道，避免将历史 CLI 附件与最新库源码等同。
+GitHub CLI/源码附件最新为 **v0.1.5**；[Mooncakes 0.1.7](https://mooncakes.io/docs/mik1e80/moonharness%400.1.7) 已正式公开（独立安装测试通过）。以下安装入口区分发布渠道，避免将历史 CLI 附件与最新库源码等同。
 
-本源码版本 **v0.1.7** 是待审查的候选版，尚未发布到 Mooncakes。保留 v0.1.6 的[动态端口示例](examples/auto.json)、[探针与场景诊断](docs/API.md)和 macOS 进程组回收，并补强配置与报告读取边界、申报 PDF 开源字体来源。`report` 会检查报告的已知字段类型，仅接受不超过 16 MiB 的普通本地文件（拒绝末级符号链接），最新文件损坏时退出码为 2。运行动态端口示例请参阅[配置说明](docs/CONFIG.md)。
+本源码版本 **v0.1.7** 已发布到 Mooncakes。保留 v0.1.6 的[动态端口示例](examples/auto.json)、[探针与场景诊断](docs/API.md)和 macOS 进程组回收，并补强配置与报告读取边界、申报 PDF 开源字体来源。`report` 会检查报告的已知字段类型，仅接受不超过 16 MiB 的普通本地文件（拒绝末级符号链接），最新文件损坏时退出码为 2。运行动态端口示例请参阅[配置说明](docs/CONFIG.md)。
 
 ## 获取正式版
 
 | 用途 | 版本和入口 |
 | --- | --- |
 | Linux x86-64 命令行 | [GitHub Release v0.1.5](https://github.com/mik1e80/moonharness/releases/tag/v0.1.5) · [Linux 压缩包](https://github.com/mik1e80/moonharness/releases/download/v0.1.5/moonharness-v0.1.5-linux-x86_64.tar.gz) · [SHA256SUMS](https://github.com/mik1e80/moonharness/releases/download/v0.1.5/SHA256SUMS) |
-| MoonBit 库 | [Mooncakes 0.1.6](https://mooncakes.io/docs/mik1e80/moonharness%400.1.6) · `moon add mik1e80/moonharness@0.1.6` |
+| MoonBit 库 | [Mooncakes 0.1.7](https://mooncakes.io/docs/mik1e80/moonharness%400.1.7) · `moon add mik1e80/moonharness@0.1.7` |
 | 本地导入 v0.1.5 | [模块源码 ZIP](https://github.com/mik1e80/moonharness/releases/download/v0.1.5/mik1e80-moonharness-0.1.5.zip) · [发布提交 1c5e3b8](https://github.com/mik1e80/moonharness/commit/1c5e3b8e0215d54bcaf1ebc023eea0e8346d071a) |
 
 使用 Mooncakes 时，在项目根目录执行表中的安装命令，在使用该库的 `moon.pkg` 的 `import` 块中加入 `"mik1e80/moonharness" @harness,`，然后运行 `moon check --target native`。[独立项目验证](docs/ACCEPTANCE.md) · [API 示例](docs/API.md)
