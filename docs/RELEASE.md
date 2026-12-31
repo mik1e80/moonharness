@@ -1,8 +1,8 @@
 # Release history and verification
 
-## Unreleased v0.1.6 candidate
+## Unreleased v0.1.7 candidate
 
-The source version remains 0.1.6. Before publication, verify the exact candidate
+The source version is 0.1.7; the registry has not published this candidate. Before publication, verify the exact candidate
 commit on Linux, Windows and macOS using the functional workflow; verify the
 Linux audited double-build workflow, package checksums and an independent
 consumer of the candidate source archive. All CI jobs require the independently audited RC3 SDK and Core archive
@@ -13,11 +13,15 @@ immutable tag and artifacts only after these checks pass; verify registry
 installation by exact version and update public version links after publication.
 Local test evidence cannot substitute for remote CI.
 
+## v0.1.6 on Mooncakes
+
+[Mooncakes 0.1.6](https://mooncakes.io/docs/mik1e80/moonharness%400.1.6) · [source dd92f5b1](https://github.com/mik1e80/moonharness/commit/dd92f5b1f81ead2ecd492a95289d8baf015462c0) · [functional checks](https://github.com/mik1e80/moonharness/actions/runs/52716579060) · [audited build](https://github.com/mik1e80/moonharness/actions/runs/52716579052). Registry SHA-256: `359ea77ab268b64e7e4ef9544d027393ec9652c55f805be4377d7455072da7a5`. Published 2026-12-31; an independent Linux RC3 installation passed strict checking and public API tests; 91 installed files matched the source. The proposal PDF in 0.1.6 had unresolved font provenance. The candidate replaces it with OFL Noto CJK and records the source license; this does not modify the already-published 0.1.6 package.
+
 ## v0.1.5 on GitHub
 
 [GitHub Release](https://github.com/mik1e80/moonharness/releases/tag/v0.1.5) · [commit 1c5e3b8](https://github.com/mik1e80/moonharness/commit/1c5e3b8e0215d54bcaf1ebc023eea0e8346d071a) · [platform checks](https://github.com/mik1e80/moonharness/actions/runs/50467946968) · [audited build](https://github.com/mik1e80/moonharness/actions/runs/50467946995)
 
-Download all three assets and run `sha256sum -c SHA256SUMS` to check both archives. The Linux executable requires util-linux `setsid`. Use the [local workspace instructions](../README.md) for the v0.1.5 module ZIP. The latest verified Mooncakes installation remains v0.1.4.
+Download all three assets and run `sha256sum -c SHA256SUMS` to check both archives. The Linux executable requires util-linux `setsid`. Use the [local workspace instructions](../README.md) for the v0.1.5 module ZIP. At the time, the verified Mooncakes installation was v0.1.4; 0.1.6 is recorded separately above.
 
 | File | Published SHA-256 |
 | --- | --- |

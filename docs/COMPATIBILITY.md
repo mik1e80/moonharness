@@ -11,7 +11,7 @@
 | Ubuntu 24.04 x86-64 | v0.1.5 [原生 CI](https://github.com/mik1e80/moonharness/actions/runs/50467946968) 和 [Linux 打包](https://github.com/mik1e80/moonharness/actions/runs/50467946995)。 |
 | Debian 13 x86-64 | v0.1.3 质量评估复核了公开二进制。报告记录 ELF 最高 glibc 符号版本为 GLIBC_2.34。其他发行版仍需实测。 |
 | Windows x64 | v0.1.4 已通过 [Mooncakes 独立项目导入验证](ACCEPTANCE.md)。v0.1.5 覆盖 Windows Job Object 回收和初始化错误诊断。没有 Windows 正式包。 |
-| macOS | macos-15 CI 包含 Native 构建、CLI、产物、并发启动和端到端测试。v0.1.6 开发版要求 `/usr/bin/perl` 提供 POSIX::setsid，按进程组清理后代。孤儿由系统接管。 |
+| macOS | macos-15 CI 包含 Native 构建、CLI、产物、并发启动和端到端测试。v0.1.6 起要求 `/usr/bin/perl` 提供 POSIX::setsid，按进程组清理后代。孤儿由系统接管。 |
 
 ## Windows 进程树
 
@@ -19,4 +19,4 @@
 
 嵌入式 `runtime.run` 不改变宿主进程的作业归属，只使用独立子作业。进程创建和分配作业之间已经启动的后代可能未被纳入，要求完整树回收的调用方应使用独立 CLI。已发布的 v0.1.4 未包含这项改动。
 
-已发布的 Linux CLI 提供同进程组内的后代回收；未发布的 v0.1.6 开发版将该边界扩展至 macOS（孤儿由系统接管），Windows 的 Job Object 边界如上。正式 GitHub 二进制/源码包仍为 v0.1.5，Mooncakes 已验证版本仍为 v0.1.4，均不包含尚未发布的 v0.1.6 改动。配置和程序须可信。无法绑定 IPv6 环回时测试会明确输出 SKIP，设置 `MOONHARNESS_REQUIRE_IPV6=1` 可要求绑定必须成功。
+已发布的 Linux CLI 提供同进程组内的后代回收；已公开的 v0.1.6 库源码将该边界扩展至 macOS（孤儿由系统接管），Windows 的 Job Object 边界如上。GitHub 二进制/源码附件仍为 v0.1.5；Mooncakes 0.1.6 已独立验证。v0.1.7 候选的文件读取加固尚未发布。配置和程序须可信。无法绑定 IPv6 环回时测试会明确输出 SKIP，设置 `MOONHARNESS_REQUIRE_IPV6=1` 可要求绑定必须成功。

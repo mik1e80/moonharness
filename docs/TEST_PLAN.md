@@ -49,4 +49,4 @@ moon run --target native tests/reliability -- --check-proc
 
 [v0.1.0 的 Linux CI](https://github.com/mik1e80/moonharness/actions/runs/46644603790) 通过了首版检查，未包含 v0.1.2 新增的报告选择测试。该次运行归档三服务及进程组验证的 JSON 报告。[可运行示例](../examples/README.md) 提供单服务、三服务和故障回滚的命令，其中单服务和故障回滚已在 Windows Native 上分别验证预期退出状态、根因、阻断和回收。
 
-v0.1.6 的 report_wbtest 覆盖损坏的最新报告、旧版与当前 v1 报告的字段类型、16 MiB 大小上限、目录和 POSIX 符号链接/FIFO 拒绝，以及实际打开文件的大小或类型发生变化时失败，probe_wbtest 覆盖 503 和缺失或非法的端口文件。tests/e2e 增加动态端口传递、场景非零退出、超时、依赖崩溃取消和双流日志计数。tests/process_group 在 Linux 和 macOS 分别检查就绪超时、场景超时、服务崩溃、SIGINT 和 SIGTERM。
+v0.1.7 候选的 report_wbtest 覆盖损坏的最新报告、旧版与当前 v1 报告的字段类型、16 MiB 大小上限、目录和 POSIX 符号链接/FIFO 拒绝，以及实际打开文件的大小或类型发生变化时失败，probe_wbtest 覆盖 503 和缺失或非法的端口文件。tests/e2e 增加动态端口传递、场景非零退出、超时、依赖崩溃取消和双流日志计数。tests/process_group 在 Linux 和 macOS 分别检查就绪超时、场景超时、服务崩溃、SIGINT 和 SIGTERM。

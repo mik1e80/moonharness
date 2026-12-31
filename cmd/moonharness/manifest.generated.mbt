@@ -4,7 +4,7 @@
 let module_manifest : String =
   #|name = "mik1e80/moonharness"
   #|
-  #|version = "0.1.6"
+  #|version = "0.1.7"
   #|
   #|repository = "https://github.com/mik1e80/moonharness"
   #|

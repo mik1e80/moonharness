@@ -14,19 +14,19 @@ If the global startup deadline expires, each outstanding startup attempt gets a 
 
 The embedded runtime snapshots service arguments and dependencies, validates typed configurations and rejects empty scenario executables and NUL arguments before creating a session. Fixed readiness endpoints must be unique.
 
-## 0.1.6 development API
+## 0.1.6 API and 0.1.7 hardening
 
 The JSON report stays at version 1. Consumers reading older files should allow missing additions. MoonBit callers constructing public records must supply the new fields `Failure.probe : Json?` and `RunReport.scenario : Json`.
 
 - Readiness failures include a probe object with kind, endpoint, elapsed_ms, attempts and the last completed failure when available. HTTP status mismatches include expected_status and actual_status. See services.json for each active probe at a global deadline.
 - The scenario status is not_requested, not_started, passed, failed, timed_out, cancelled or spawn_failed. A cancelled scenario can identify an interrupted session or dependency_crashed with the service name. exit_code is null without a natural exit. stop_exit_code records the observed cleanup result separately. The legacy scenario_exit_code still describes natural exits.
 - Started scenarios include stdout_log, stderr_log and logs. Each service row also reports logs. Both stdout and stderr record written_bytes, discarded_bytes, truncated, drained and an optional error. A failed drain can leave partial counts.
-- The CLI checks the v1 envelope, ordered timeline and known typed fields for explicit files and the newest completion marker. Timestamps are canonical decimal UInt64 strings; affected services are nonempty strings; scenario, probe and log records are checked when present. Older v1 reports may omit the development scenario object and new additions; unknown additional fields remain allowed. Only regular local files (no final-component symbolic links) of at most 16 MiB are accepted; the opened object is rechecked and reads reject size changes. Corruption returns 2 without printing an older run. A valid report of a failed run is still readable with exit 0.
+- The v0.1.7 candidate CLI checks the v1 envelope, ordered timeline and known typed fields for explicit files and the newest completion marker. Timestamps are canonical decimal UInt64 strings; affected services are nonempty strings; scenario, probe and log records are checked when present. Older v1 reports may omit the development scenario object and new additions; unknown additional fields remain allowed. Only regular local files (no final-component symbolic links) of at most 16 MiB are accepted; the opened object is rechecked and reads reject size changes. Corruption returns 2 without printing an older run. A valid report of a failed run is still readable with exit 0.
 
 ## Minimal independent consumer
 
 Install the version you intend to evaluate. The public registry currently documents
-0.1.4; the 0.1.6 candidate must be imported from its reviewed source checkout
+0.1.6; the unpublished 0.1.7 candidate must be imported from its reviewed source checkout
 using the workspace instructions in the README.
 
 In the consumer's `cmd/smoke/moon.pkg`:

@@ -347,7 +347,7 @@ async fn pack(toolchain : String, manifest : Json, version : String) -> Unit {
   }
   guard sha256(source_check + "/output/pdf/moonharness-proposal.pdf") ==
     sha256("output/pdf/moonharness-proposal.pdf") &&
-    sha256("output/pdf/moonharness-proposal.pdf") == "9dc3a3f48aa49ba05c3ab9cc6a17982360b6903be5697e5956c9cf53dbd07fd1" else {
+    sha256("output/pdf/moonharness-proposal.pdf") == "b9a538ef683c2b755712e405edc776c13d8db380ef68ae02fc3753a4e985f073" else {
     fail("source ZIP changed proposal PDF")
   }
   // Rebuild from the audited file set, excluding local ZIP extra fields.

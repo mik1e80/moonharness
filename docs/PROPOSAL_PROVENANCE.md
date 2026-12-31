@@ -12,7 +12,7 @@ This is not a linked runtime dependency. Previous PDF font provenance is not
 assumed to be covered by the project Apache license. Source and PDF have the same
 proposal content; the PDF includes a font credit.
 
-Reviewed generated PDF SHA-256: `9dc3a3f48aa49ba05c3ab9cc6a17982360b6903be5697e5956c9cf53dbd07fd1`.
+Reviewed generated PDF SHA-256: `b9a538ef683c2b755712e405edc776c13d8db380ef68ae02fc3753a4e985f073`.
 
 When updating the proposal, regenerate and inspect the one-page rendered result,
 review the emitted font metadata, and update this digest.
